@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.19.2 (HEAD was f162d4c, Section 3.19.1).
+- Last update: Section 3.20.1 (HEAD was f8e22ff, Section 3.19.2).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -88,16 +88,16 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   between a listed stop and start of the server's bot (CLAUDE.md rule 18).
 
 ## The two machines today
-- Laptop: Fase 3 through 3.19.2 (the server runs the same code); one site, demo, whose Telegram chat is the
+- Laptop: Fase 3 through 3.20.1 (the server runs the same code); one site, demo, whose Telegram chat is the
   real "LPQ demo-alertas" group (set in 3.8). The menu is at version 1 and holds 4 dishes: tartine_chipotle_club,
   ensalada_queso_cabra and omelette_champinones, plus tartine_aguacate, the retired placeholder, off on
   both machines.
   Since 3.10.2 every dish carries its component labels and its notes (copied once from menu.yaml's
   comments). demo's 4 reference photos are hand-placed pairs (light copies at 1600 px; uploads make
   1568), kept as demo's LOCAL photos. The universal (brand) level is empty.
-- Server lpq-brain: Fase 3 since Section 3.18 (04c1f53; 3.18.1's, 3.19.1's and 3.19.2's commits by 3.18's road), on the
-  database it had: the 3.5.1 menu data (tartine_chipotle_club, ensalada_queso_cabra and omelette_champinones on;
-  tartine_aguacate off), with the dishes'
+- Server lpq-brain: Fase 3 since Section 3.18 (04c1f53; 3.18.1's, 3.19.1's, 3.19.2's and 3.20.1's commits by 3.18's
+  road), on the database it had: the 3.5.1 menu data (tartine_chipotle_club, ensalada_queso_cabra and
+  omelette_champinones on; tartine_aguacate off), with the dishes'
   notes and labels copied once by notas_from_menu in 3.18. Its two accounts were born once from its .env (admin and
   demo); its config.yaml is the one it had, now operator state, and it has no textos.yaml until a bot text is edited.
   demo's Telegram chat is LPQ demo-alertas, written in its Destino Telegram by the owner before the ceremony (3.19).
@@ -113,6 +113,22 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   (before-recetario, before-ensalada).
 
 ## Rulings in force (newest first)
+
+### 3.20.1 (owner, 4 Nov 2026; built in Section 3.20.1): the auditor says what the site measures; empty folders go
+- The auditor (owner, 4 Nov; it replaces the SPEC's 🟡 of criterion 7, "single-function site, once at configuration",
+  never built): its first line is 🟢 and says what the restaurant measures, always: "🟢 Mide merma y emplatado.",
+  "🟢 Mide solo merma (el emplatado está apagado)." or "🟢 Mide solo emplatado (la merma está apagada).", ending with
+  " Cámaras y funciones en orden." when nothing fails. Under it, one 🔴 line for each thing that does not add up (the
+  notes as before). Choosing one function is a decision, not an error. Both functions off: nothing to measure, only the
+  🔴 lines. The site view's `auditor` list carries the lines, 🟢 first; the card shows the 🟢 line in green and the 🔴
+  lines as notes. Criterion 7's "two tones at save" now means these two.
+- Eliminar restaurante (3.19.1's road, and 3.19.2's erase after the wait) also removes the restaurant's day folders left
+  empty (its plates left through the papelera first), deepest first, then its own folder; a file is never removed
+  there (a folder with one stays).
+- Known limit (owner, 4 Nov: no fix): a camera re-created with the same name in the same restaurant within 5 s
+  (FORGET_AGAIN_S) of its removal loses its first image to the second forget; the next image, 2 s later, replaces it.
+  A fix would touch the frame store.
+- Its proof: Section 3.20's server check (check_320, run in 3.20.1's block after the deploy): C7a, C7c and C7b.
 
 ### 3.19.2 (owner, 2 and 3 Nov 2026; built in Section 3.19.2): Eliminar restaurante with history; a clean slate
 - The second road of the owner's design (2 Nov; 3 Nov: "30 yes go"): a restaurant WITH plates (any, the papelera's
@@ -903,9 +919,11 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   no lpq_2026101*.dump on it): none to delete.
 
 ## Waiting on the owner (no section owns these)
-- 3.19.2's ✋ (after its report): on the laptop, the helper's prueba-historia: Descargar datos and fotos, Eliminar
-  with the wait, Restaurar, Eliminar again, its wait ended by the helper; then the helper deleted; on the server, the
-  deploy's greeting and the page; one push (`f162d4c..<3.19.2>`).
+- 3.20's ✋ (after 3.20.1's report, which carries 3.20's server check): a day session inside demo's hours (the machine
+  room, Crear restaurante with the auditor, a relevo with the iPhone and back, Eliminar, a bot text, demo's vigilantes
+  out of mantenimiento with the alignment, /extender, everything back) and a night session outside them (two analysts,
+  ONE real reboot from the button, back to one, a service restart and its refusal); one push (`f8e22ff..<3.20.1>`).
+  Then 3.20's closing block: the 14-row checklist and the ledger.
 - 3.18's iPhone item 10, its second half: the same WhatsApp link, the next day, goes straight to the camera.
 - Crear restaurante on the server: when the first real café is ready (owner, 20 Oct).
 - omelette_champinones: switch it off on the server? (asked 30 Sep, unanswered)
@@ -948,6 +966,9 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 - 3.19.1's ✋ (3 Nov, on the laptop and the server): a test restaurant created, deactivated and eliminated with its
   typed name and the double confirm; the deploy's greeting; demo's card with no «Eliminar restaurante»; pushed
   `dd553ec..f162d4c`. The owner's questions on it (a removed camera's image in RAM) became 3.19.2's clean slate.
+- 3.19.2's ✋ (4 Nov, on the laptop and the server): the helper's prueba-historia: Descargar datos (7 files) and fotos
+  (3 photos), Eliminar with the wait, Restaurar, Eliminar again, its wait ended by the helper (erased by the api's own
+  look); the helper deleted; the deploy's greeting and the page; "everything seems to work", pushed `f162d4c..f8e22ff`.
 
 ## Still forbidden (post-demo): STOP and flag if asked
 Coach screens, pi_csi/usb backends, the MODEL cascade (stays "off"), geometry v2, the báscula, POS,

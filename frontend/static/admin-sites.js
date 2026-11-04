@@ -427,6 +427,15 @@ function restore(node, kept) {
 
 // --- one site --------------------------------------------------------------------------------
 
+// Section 3.20.1: the 🟢 line says what the site measures; under it, a 🔴 line for each thing that does not add up
+function auditorBlock(lines) {
+  const ok = lines.filter((n) => n.startsWith("🟢"));
+  const bad = lines.filter((n) => !n.startsWith("🟢"));
+  return el("div", {},
+    ok.map((n) => el("p", { class: "kit-reco", text: n })),
+    bad.length ? el("ul", {}, bad.map((n) => el("li", { class: "kit-note", text: n }))) : null);
+}
+
 // here: the ctx its own actions use, whose refresh() rebuilds this card alone. Activar and Desactivar keep the
 // whole tab's refresh (the site list above changes with them).
 function siteCard(s, ctx, view) {
@@ -438,9 +447,7 @@ function siteCard(s, ctx, view) {
       el("span", { class: s.active ? "chip ok" : "chip bad", text: s.active ? "activo" : "inactivo" }),
       el("span", { class: s.chat_set ? "chip ok" : "chip", text: s.chat_set ? "chat asignado" : "sin chat" })),
     el("h3", { text: "Auditor" }),
-    s.auditor.length
-      ? el("ul", {}, s.auditor.map((n) => el("li", { class: "kit-note", text: n })))
-      : el("p", { class: "kit-reco", text: "Cámaras y funciones en orden." }),
+    auditorBlock(s.auditor),
   ];
   if (s.in_config) {
     parts.push(el("h3", { text: "Funciones" }), funcionesRow(s, here, error), fieldHelp(AYUDAS.funciones));

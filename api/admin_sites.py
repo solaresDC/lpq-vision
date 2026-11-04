@@ -230,8 +230,15 @@ def _human_date(moment: datetime) -> str:
 
 # --- the auditor and the site view -----------------------------------------------------------
 
+AUDIT_OK = "🟢"                  # Section 3.20.1: the line that says what the site measures
+AUDIT_BAD = "🔴"                 # each line that does not add up
+
+
 def audit(site_cfg: SiteConfig) -> list[str]:
-    """Do the cameras' roles add up to the switched-on functions, and nothing more? Warnings only."""
+    """Do the cameras' roles add up to the switched-on functions, and nothing more? Warnings only. Section 3.20.1
+    (owner's ruling): first a 🟢 line that says what the site measures (both functions, or only one: a choice, not an
+    error), with "Cámaras y funciones en orden." when nothing fails; under it a 🔴 line for each thing that does not add
+    up. With both functions off there is nothing to measure: only the 🔴 lines."""
     f = site_cfg.funciones
     cams = site_cfg.cameras
     notes: list[str] = []
@@ -250,7 +257,16 @@ def audit(site_cfg: SiteConfig) -> list[str]:
             notes.append(f"La cámara {name} solo ve salidas, pero el emplatado está apagado: el teléfono descarta sus fotos.")
         if cam.role == "both" and cam.kitchen_edge is None:
             notes.append(f"La cámara {name} ve en ambas direcciones pero no está calibrada: falta el borde-cocina (modo alineación en /camara).")
-    return notes
+    bad = [f"{AUDIT_BAD} {n}" for n in notes]
+    if f.merma and f.presentacion:
+        mide = f"{AUDIT_OK} Mide merma y emplatado."
+    elif f.merma:
+        mide = f"{AUDIT_OK} Mide solo merma (el emplatado está apagado)."
+    elif f.presentacion:
+        mide = f"{AUDIT_OK} Mide solo emplatado (la merma está apagada)."
+    else:
+        return bad
+    return [mide if bad else mide + " Cámaras y funciones en orden.", *bad]
 
 
 def _enlace_view(row: dict[str, Any]) -> dict[str, Any]:
@@ -306,7 +322,7 @@ def _site_view(row: dict[str, Any], site_cfg: SiteConfig | None, cfg: Config, ph
     }
     if site_cfg is None:
         view.update({"funciones": None, "cameras": [], "gerente_duraciones": [],
-                     "auditor": ["Este sitio existe en la base pero falta en config.yaml."]})
+                     "auditor": [f"{AUDIT_BAD} Este sitio existe en la base pero falta en config.yaml."]})
     else:
         view.update({
             "funciones": site_cfg.funciones.model_dump(),
@@ -559,7 +575,8 @@ def _delete_rows(conn: psycopg.Connection, site: str, cameras: list[str], accoun
 
 def _after_delete(site: str, photos: list[str]) -> list[str]:
     """After the commit: the photo pairs no row of either level uses any more (copy-on-diverge: a file another
-    restaurant or the universal level still uses is never touched), and the site's empty photo folder."""
+    restaurant or the universal level still uses is never touched), and the site's photo folders left empty (Section
+    3.20.1: its empty day folders first, then its own; a file is never removed here, so a folder with one stays)."""
     from api.admin_menu import _gc_pair            # the menu family's own collector (one rule for every pair)
     from brain.capture.backends import PHOTO_ROOT
 
@@ -572,8 +589,10 @@ def _after_delete(site: str, photos: list[str]) -> list[str]:
         log.warning("site %s: its photo files were not all collected (%s)", site, type(exc).__name__)
     folder = PHOTO_ROOT / site
     try:
-        if folder.is_dir() and not any(folder.iterdir()):
-            folder.rmdir()
+        if folder.is_dir() and not folder.is_symlink() and folder.resolve().parent == PHOTO_ROOT.resolve():
+            for here, _dirs, _files in folder.walk(top_down=False):     # deepest first, the site's own last
+                if not any(here.iterdir()):
+                    here.rmdir()
     except OSError as exc:
         log.warning("site %s: its photo folder stays (%s)", site, type(exc).__name__)
     return removed
@@ -1074,6 +1093,8 @@ def _remove_site_folder(site: str) -> bool:
     if not SITE_SLUG_RE.match(site) or site in RESERVED_SITE_SLUGS:
         return False
     folder = PHOTO_ROOT / site
+    if not folder.exists() and not folder.is_symlink():   # Section 3.20.1: _after_delete already took the emptied tree
+        return True
     if not folder.is_dir() or folder.resolve().parent != PHOTO_ROOT.resolve():
         return False
     shutil.rmtree(folder, ignore_errors=True)
