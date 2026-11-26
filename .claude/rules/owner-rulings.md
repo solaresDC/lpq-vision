@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.20.1 (HEAD was f8e22ff, Section 3.19.2).
+- Last update: Section 3.20 (HEAD was a965ba3, Section 3.20.1).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -113,6 +113,50 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   (before-recetario, before-ensalada).
 
 ## Rulings in force (newest first)
+
+### 3.20 (owner, 4 to 26 Nov 2026; Section 3.20): T-F6 on the server; Fase 3 closed
+- What ran, on the server and on 3.20.1's code (a965ba3): the server check check_320 inside 3.20.1's block (39 PASS,
+  2 model calls, nothing sent by the bot, config.yaml byte-identical, its site, accounts, plates and files gone) and
+  the bake-off road (Haiku 4.5, one row, nothing written); the owner's day session (6 Nov, steps 1 to 16, with his
+  iPhone), his night session (6 to 7 Nov) and everything back (9 Nov), pushed `f8e22ff..a965ba3`;
+  then his day test inside demo's hours (steps 17 to 20 again: the 📵 within its window and after a ventanilla
+  restart, /extender, the bot's restart from the room; everything back): "everything worked" (reported 26 Nov).
+- Fase 3 closed (owner, 6 Nov: T-F6 on today's code, close Fase 3, then the capture rule as its own section). What
+  3.20 did not prove on the server goes to the next section's final full test (owner, 9 Nov): rows 5 and 10 below,
+  and the open promise.
+- The checklist, 1:1 to the SPEC's 14 criteria (C = check_320's lines):
+  1. YES: logins from the users table; the three .env keys gone on both machines (3.19; C1; 3.20.1 counted 0 names);
+     alerts, login and /foto work.
+  2. YES: C2.
+  3. YES: C3a to C3h and Z1; demo's test knobs used at once by the bot (🕶️ in about 30 s at black_timer_s 15, 📵
+     after silent_site_min 2).
+  4. YES: C4a, C4b.
+  5. PARTLY: a broken text refused (C5); a saved text («Probar») and «Enviar prueba» landed in the real group;
+     «Restaurar original» gave back the factory text, which the bot's next greeting used (the day test's bot
+     restart). Not seen on the server: an edited text in the bot's own next message (that restart came after the
+     restore).
+  6. YES: C6a, C6b.
+  7. YES: C7a, C7c, C7b; the owner's Crear restaurante with the 🟢 and 🔴 lines (3.20.1's auditor).
+  8. YES: C8a to C8d.
+  9. YES: C9a, C9b (no cache number: the owner's ruling of 8 Oct).
+  10. PARTLY: inside demo's hours (its clock is Mexico City's) an opaque cover fired 🕶️ in about 30 s at
+     black_timer_s 15 (step 16), and a closed captura page fired 📵 after its 2 minutes, also after a ventanilla
+     restart (the day test); outside them no 📵 (step 18, at 23:03 Mexico City); /extender moved tonight's close and
+     kept it across a bot restart (/hoy). Not seen on the server: an opaque cover outside the hours staying quiet,
+     and /extender ending at the next opening.
+  11. YES: the owner's night session (two analysts, ONE real reboot with its whole choreography, back to one, a
+     worker restart, both refusals inside the window, the same scale twice) and the day test's ventanilla and bot
+     restarts; C11 (an unknown line refused).
+  12. YES: C12; the owner's room (only Sonnet 5 and Haiku 4.5 offered; the assert bounced on screen).
+  13. YES: C13a to C13g and the bake-off road.
+  14. YES: C14a, C14b; the reconvergence after every deploy and after the reboot.
+- Disk (the open promise): 38 GB with 31 GB free and 235 MB of photos (4 Nov): no bigger disk needed yet.
+- Found in the owner's tests, as built until the next section changes it: after a 🕶️ that camera stays quiet for
+  alerts.sharpness_cooldown_min (60) even when it saw light in between, and a 📵 needs the whole silent_site_min of
+  silence. The owner's rule for the next section (7 Nov): a problem that was fixed and comes back rings again, and
+  one that stays reminds every hour.
+- Known limit (owner, 9 Nov: "remember that in the documentation"): the system counts only the calls it makes itself;
+  a call made outside it (the laptop, or another program with the same key) shows only on Anthropic's bill.
 
 ### 3.20.1 (owner, 4 Nov 2026; built in Section 3.20.1): the auditor says what the site measures; empty folders go
 - The auditor (owner, 4 Nov; it replaces the SPEC's 🟡 of criterion 7, "single-function site, once at configuration",
@@ -833,8 +877,16 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   is 2 g; garnishes stay components, and perejil stays even on plates where it may not show.
 
 ## Open promises (the section that keeps each one)
-- 3.20, T-F6 on the server: the full regression, the yes/no checklist against the 14 criteria, the
-  final phone test, and disk headroom (a bigger disk before production if needed).
+- The capture rule, the next section (owner, 6 to 11 Nov 2026; HQ holds its whole brief and writes its block, which
+  changes CLAUDE.md's hard rules 13 and 14 and this file in its own commit): camera roles only with both functions on,
+  and the server decides each plate's type from the side the phone reports; a photo with no plate is discarded first;
+  the model's check on every merma plate and a side plate's one call, with dudosas out of the totals unless the
+  machine room counts them («Platos en espera»); an ambas camera without its calibration (new, or after a relevo)
+  records nothing and the bot says so about every 5 minutes; «Descartados por el chequeo», «Reanalizar» and Gasto's
+  lines; the alerts that ring again once a problem was fixed; and a capture page left from before an update stops
+  and asks for one tap. Its ✋ is the final full test of everything new, and it carries what 3.20 left (its rows 5
+  and 10): an edited bot text in the bot's own next message, an opaque cover outside the hours staying quiet, and
+  /extender ending at the next opening.
 
 ## Para 3.18: la lista del iPhone
 - Owner's ruling (12 Oct): what needs a real iPhone (/captura in Safari) waits for 3.18. Until then HQ
@@ -919,11 +971,6 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   no lpq_2026101*.dump on it): none to delete.
 
 ## Waiting on the owner (no section owns these)
-- 3.20's ✋ (after 3.20.1's report, which carries 3.20's server check): a day session inside demo's hours (the machine
-  room, Crear restaurante with the auditor, a relevo with the iPhone and back, Eliminar, a bot text, demo's vigilantes
-  out of mantenimiento with the alignment, /extender, everything back) and a night session outside them (two analysts,
-  ONE real reboot from the button, back to one, a service restart and its refusal); one push (`f8e22ff..<3.20.1>`).
-  Then 3.20's closing block: the 14-row checklist and the ledger.
 - 3.18's iPhone item 10, its second half: the same WhatsApp link, the next day, goes straight to the camera.
 - Crear restaurante on the server: when the first real café is ready (owner, 20 Oct).
 - omelette_champinones: switch it off on the server? (asked 30 Sep, unanswered)
@@ -969,6 +1016,11 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 - 3.19.2's ✋ (4 Nov, on the laptop and the server): the helper's prueba-historia: Descargar datos (7 files) and fotos
   (3 photos), Eliminar with the wait, Restaurar, Eliminar again, its wait ended by the helper (erased by the api's own
   look); the helper deleted; the deploy's greeting and the page; "everything seems to work", pushed `f162d4c..f8e22ff`.
+- 3.20's ✋ (on the server, with the owner's iPhone): the day session's steps 1 to 16 (6 Nov; step 4's 🔴 lines
+  once cam-1's role was set to salida), the night session (6 to 7 Nov) and everything back (9 Nov; part of step 21 had
+  not been done, the owner set it right), pushed `f8e22ff..a965ba3`; then the day test inside demo's hours (steps 17
+  to 20 again, and everything back): "everything worked" (reported 26 Nov). The owner's notes on it (the 🕶️'s silence
+  after a fix, and the capture rule) became the next section.
 
 ## Still forbidden (post-demo): STOP and flag if asked
 Coach screens, pi_csi/usb backends, the MODEL cascade (stays "off"), geometry v2, the báscula, POS,

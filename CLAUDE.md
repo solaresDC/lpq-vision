@@ -15,7 +15,9 @@ knob registry + the one config writer + the knob cascade, the per-site gafete, h
 spend dashboard, bot texts with fichas, the host butler, and the death of the three temporal .env
 keys. Authoritative spec: the LPQ-FASE3-SPEC (v3.8), held by HQ (the owner's build chat, which writes
 every section block: Claude Code never needs the SPEC itself), as amended by the owner rulings (rule 21).
-THE SYSTEM IS ONE: the demo happens only after this phase's checklist is green.
+THE SYSTEM IS ONE: the demo happens only after this phase's checklist is green. Section 3.20 (26 Nov) closed Fase 3 on
+the owner's word with 12 of its 14 rows green; rows 5 and 10 finish in the next section's final full test, and the demo
+waits for it (the ledger's open promise).
 
 ## Sealed stack (LAW: fix implementations, never substitute pieces)
 | Piece | Choice | Notes |
