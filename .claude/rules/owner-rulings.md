@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.20 (HEAD was a965ba3, Section 3.20.1).
+- Last update: Section 3.21.1 (HEAD was 7ca7970, Section 3.20).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -114,6 +114,111 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 
 ## Rulings in force (newest first)
 
+### The capture rule (owner, 6 Nov to 15 Dec 2026; built in Sections 3.21, 3.22 and 3.23)
+- The owner decided it in full between 6 Nov and 15 Dec 2026, every text included; HQ holds its brief, the cuartel's
+  clean edition of 15 Dec (rev 2). From this section "HQ" in this file is the capture rule's build chat; the SPEC
+  (v3.8) stays with the cuartel, the chat that writes the kits. Three sections, each committed, deployed by 3.18's
+  road and tested: 3.21 the ground (the functions' save, the alerts, the push reply and the update stop, Gasto); 3.22
+  the capture rule (the roles, the sides, the server decides, the new prompts as files, the worker's outcomes, the
+  counter, «Descartados por el chequeo»); the bake-off gate; 3.23 waiting plates and go-live (the totals, «Platos en
+  espera», «Reanalizar», the new prompts as the default). Section 3.21.1 only writes this ruling: until a part is
+  built the code keeps what the older rulings describe, and each line below names its section. 3.23's ✋ is the final
+  full test of everything new and carries what 3.20 left; the demo waits for it.
+- At least one function (3.21): a site always has merma, emplatado or both on (owner, 26 Nov). «Guardar funciones» and
+  Crear restaurante refuse both off ("Un sitio necesita al menos una función prendida: merma o emplatado."): nothing
+  changes and no row is written; the auditor's both-off line goes. No warning before a second function is turned on
+  (owner, 15 Dec).
+- First, is it a plate (3.22): in every lane, a photo with no plate of food is discarded (owner, 10 Nov; the
+  every-lane reach is HQ's reading). It vanishes: no plate row, no photo, +1 on the counter, and its cost stays as a
+  number in Gasto. A plate of a dish that is not on the menu is still a plate (desconocido).
+- The checks (3.22): the model checks every plate for its function, in the same call as its analysis (owner, 6 Nov).
+  Merma: sure it came back after eating, it is analyzed and counts; sure it did not, it vanishes as above; cannot
+  tell, it is a «dudosa del modelo». Emplatado keeps its lock (a plate that looks eaten is kept in Review flagged
+  no_parece_recien_emplatado: the kind «Emplatado que parece comido») and gains cannot tell (a «dudosa del modelo»).
+  The model will make some mistakes, and a full untouched return can be lost: accepted (owner, 6 Nov).
+- Go-live: the checks act only on the answer of a v2 prompt. 3.22 ships the v2 files with v1 still the default; the
+  bake-off runs before go-live and is a gate, not optional; 3.23 makes v2 the default on the owner's go. v1 stays
+  selectable in Perillas as the way back: choosing it restores the analysis as it was before this rule.
+- ONE function on (3.22): no camera roles, no calibration and no direction step, even on a calibrated camera; every
+  plate is the function's and gets its check (owner, 6 Nov). The stored role key stays in config.yaml, ignored; a
+  deploy rewrites no role.
+- BOTH functions on (3.22): the roles exist (regreso, salida, ambas). The server decides each plate's type (owner, 10
+  Nov: "the server decides; the phone and the Pi only send pictures"): the phone reports only the side a plate came in
+  from, and upload_burst decides from the camera's role and calibration at that moment (regreso: merma; salida:
+  emplatado; ambas: its zones); its reply tells the phone the type, for the screen. A page loaded before the deploy
+  still sends its own type: upload_burst reads it as the side.
+- The zones of a calibrated ambas camera (owner, 1 Dec; 3.22): the kitchen zone is the kitchen edge plus the kitchen
+  half of each side; the restaurant zone, the opposite edge plus the restaurant half of each side; a corner belongs to
+  its zone (HQ's reading). From the kitchen zone a plate is emplatado, from the restaurant zone merma, then its
+  function's check. No direction (the division itself, a plate set down from above, an entry seen by edges of both
+  zones): ONE call decides what the plate is and analyzes it as that, never a second automatic call (owner, 10 Nov).
+  Sure eaten: merma, counts. Sure fresh: emplatado, counts. Not sure: analyzed as the likelier type and kept as a
+  «dirección dudosa».
+- An ambas camera without its calibration (new, its role just changed to ambas, the second function just turned on, or
+  after any relevo: the line dies with every change of source and the incoming device recalibrates) records NOTHING
+  until it is calibrated (owner, 6 and 10 Nov; 3.22): upload_burst refuses its plates (no row, no photo, no model
+  call, no cost), the phone counts each as discarded with its reason, the Auditor's line says it records nothing, the
+  relevo's message says it lost its calibration, and the bot repeats it about every alerts.calibration_min (5 minutes;
+  its own knob) inside the site's hours. A phone that replaces a phone keeps the calibration.
+- The counter and «Descartados por el chequeo» (machine room, the admin's; 3.22). The counter: per day, global or per
+  restaurant, how many plates the check made vanish and their share of the plates seen, with the dudosas that came in
+  and how many expired unreviewed. The switch: turned on by hand, it turns off by itself (24 h by default, at most 7
+  days; a global one, and any restaurant may have its own, each with its clock and its bot messages). While on it
+  keeps the photo and the model's answer of each vanished plate: look only; deleted one by one or all at once WITHOUT
+  the double confirm (the one exception to 3.15's rule; each delete leaves its bitácora row); kept 2 weeks after the
+  switch turns off, under one 1 GB cap (the oldest go first). They are not plates: «Descargar todo» does not carry
+  them, and a restaurant's erase deletes its ones.
+- What counts (3.23): a normal plate counts at once. A «dirección dudosa» and a «dudosa del modelo» stay out of every
+  total, the confianza count included, until a person decides in Review or the machine room counts their kind; the
+  dirección-dudosa plates stored before the change leave the totals the day 3.23 goes live (owner, 9 Nov). An
+  «Emplatado que parece comido» counts only when a person presses Verificar, with the grade it has (owner, 1 Dec),
+  never by a switch. No new review_status value: these are marks on the plate.
+- «Platos en espera» (machine room, the admin's, global or per restaurant; 3.23): for each of the three kinds, the
+  days it waits in Review before the worker moves it to the papelera by itself (1 to 365, 30 by default; the old ones
+  count from the day 3.23 goes live); for the two dudosa kinds, a switch that only decides whether their numbers are
+  added (off by default). A change applies to past days too, as far back as the plates still waiting. «Restaurar»
+  gives a plate its days again. A restaurant in its 30-day wait is skipped: Eliminar restaurante is above these rules
+  (owner, 9 Nov).
+- «Reanalizar» (3.23; it takes "record_type edits in review" off the forbidden list, only as this): a machine-room
+  switch, the admin's, global or per restaurant, off until someone turns it on. With it on and both functions on,
+  Review shows the button on an undecided «dirección dudosa» and on an undecided «Emplatado que parece comido», both
+  ways, once per plate, at most two every 10 minutes per account (counted from its bitácora rows). The plate is
+  analyzed again as the chosen type and skips the check of the type it goes to (a person decided). One press is at
+  most one model call: the plate's row locked, then its check, its mark, its one job and its bitácora row in one
+  transaction (owner, 26 Nov). With the switch off, Descartar's text also names the wrong type.
+- Gasto (3.21; it replaces "gasto de filas vivas"): Producción (platos que existen, platos borrados por el sistema,
+  platos borrados a mano, Leer ficha), Mantenimiento (tests that run on the server and cost: a section's checks, the
+  bake-off run there), Desconocido (a recorded call the system cannot place) and Total a Anthropic (owner, 9 Nov).
+  Every road that deletes a plate keeps its cost as a number, never the plate; a failed attempt's tokens are kept when
+  the model answered. Known limits: the system counts only the calls it makes itself (the 3.20 ruling); a call that
+  timed out returns no token count; jobs that ran before usage was recorded hold none, so the total can match the bill
+  only from then on. No cache number anywhere (the Cache ruling stays).
+- The alerts, the smoke-alarm rule (owner, 7 Nov; 3.21): a problem that was fixed and comes back is a new problem and
+  rings again after its own timer (camara_tapada, lente_sucio, analista_callado and cola_en_pausa; telefono_pide once
+  its request was answered or the phone was taken out). A problem that stays reminds every
+  alerts.sharpness_cooldown_min (60; its minimum becomes 1): sitio_callado, pi_callada, analista_callado,
+  cola_en_pausa and cola_atorada too. A message Telegram failed to deliver is tried once more, only then.
+- After an update (owner, 11 Nov; 3.21): a capture page left from before it stops, says "Se actualizó el sistema" and
+  comes back with one tap, and the bot tells each restaurant's group once; a plain restart stops nobody. The push
+  reply carries the page's version for it, and the camera's role and kitchen edge for the phone's screen. It works
+  from the update after the one that brings it.
+- The texts: every new text is the owner's, decided one by one (26 Nov to 15 Dec); HQ's brief holds them and each
+  section builds its own. The helps of Funciones and Rol stay as they are.
+- The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
+  secret is ever in it (CLAUDE.md rule 2).
+- Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries
+  no_parece_recien_emplatado, so nothing old starts counting in the emplatado average at go-live; no site has both
+  functions off. Found in the code, with no stored plate touched by it: an outgoing plate whose answer could not be
+  read twice is stored with a grade of 0 and no flag of its own, so the average would count it as a 0; fixed in 3.23
+  with the totals.
+- What it amends, each from its section: this file's 3.11 (the alerts), 3.12 (the push reply), 3.13 (the confianza
+  count), 3.13.2 (a request's 10 minutes), 3.14 (Gasto), 3.15 (the double confirm), 3.20.1 (the auditor's lines), and
+  CLAUDE.md's hard rules 13 and 14. It wins over these SPEC lines: a role on every camera (Crear restaurante, Cámaras
+  y funciones); after a flip, "entries meanwhile ride the dudosa lane"; 1.9's "record_type stays IMMUTABLE in review"
+  and "exclude 'discarded' everywhere"; Cola y gasto's "gasto de filas vivas" (reading 18, criterion 9); the machine
+  room's double confirm "on every action"; the vigilantes' cooldown and once per silence; and over the Build Plan's
+  one-way lock and the phone's direction labeling.
+
 ### 3.20 (owner, 4 to 26 Nov 2026; Section 3.20): T-F6 on the server; Fase 3 closed
 - What ran, on the server and on 3.20.1's code (a965ba3): the server check check_320 inside 3.20.1's block (39 PASS,
   2 model calls, nothing sent by the bot, config.yaml byte-identical, its site, accounts, plates and files gone) and
@@ -166,6 +271,9 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   notes as before). Choosing one function is a decision, not an error. Both functions off: nothing to measure, only the
   🔴 lines. The site view's `auditor` list carries the lines, 🟢 first; the card shows the 🟢 line in green and the 🔴
   lines as notes. Criterion 7's "two tones at save" now means these two.
+  From Section 3.21 (the capture rule; owner, 26 Nov) a site always has at least one function on, so the both-off
+  case above cannot be saved (that sentence was HQ's, not the owner's); from Section 3.22 the role and
+  calibration lines are judged only with both functions on.
 - Eliminar restaurante (3.19.1's road, and 3.19.2's erase after the wait) also removes the restaurant's day folders left
   empty (its plates left through the papelera first), deepest first, then its own folder; a file is never removed
   there (a folder with one stays).
@@ -481,7 +589,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
     another tab that opened it again keeps it open). While no cuarto password exists the page births it (typed twice);
     it is changed from inside (the room closes in every other session, this one keeps it). A password manager files it
     under "cuarto", never under the admin's account. Every change inside is the double confirm with its diff; every
-    act that happened leaves one bitácora row; a refusal changes nothing and writes none.
+    act that happened leaves one bitácora row; a refusal changes nothing and writes none. From Section 3.22 (the
+    capture rule), one exception: deleting the photos of «Descartados por el chequeo» asks no double confirm.
   - The model: only models whose key exists on this server are listed; a name outside the list is refused, and so is
     a listed model without its key. max_tokens, the queue constants (llm_timeout_s, orphan_timeout_min, max_attempts)
     and session_hours keep the registry's bounds; the machine block's assert bounces BEFORE the confirm, in its own
@@ -562,6 +671,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
     "Quitar precio" deletes its line. Saving one model's price keeps what is typed and not saved in the others, with
     the focus and the caret of the field being typed in. The gasto loads after the other cards, so the Cola never
     waits for it; a card that cannot load says so inside itself and the rest of the tab works.
+    From Section 3.21 (the capture rule) the Gasto has its own lines and keeps the cost of deleted plates: see
+    that ruling.
   - Constantes: read in Inicio; the tab links there (#constantes opens Inicio at that card, just under the header).
   - Review: "🗑 Descartar" in the bulk bar (every tab; it asks first) and in the corrector; a row under its site's
     confianza_minima carries "bajo el umbral", except on the No-platos tab (/api/review gains minimas: each listed
@@ -614,6 +725,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
     The code can also be typed by hand. No log line and no bitácora row ever holds a code or a pass.
   - At most 3 phones wait for one camera. A name is 1 to 30 characters, at least one of them visible.
     A phone that asks again for a camera it asked for in the last 10 minutes is not posted again.
+    From Section 3.21 (the capture rule): unless its request was answered (Aceptar, Rechazar) or the phone was
+    taken out (Sacar).
   - The light: a copy within the last 3 pushes, from the camera's own source (its Pi on a Pi camera,
     its phone on a phone camera). One camera, one source: a Pi camera takes only the gafete and a phone
     camera only its phone's pass, so a Pi that comes back while a phone holds its camera waits for
@@ -732,7 +845,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   review page's button is 3.14.
 - The confianza count: /api/stats gains confianza {bajo_umbral, minima}: analyzed return rows ranked
   under EACH site's own confianza_minima, the papelera excluded; minima is absent when the sites in
-  view differ. The panel's tile is 3.14.
+  view differ. The panel's tile is 3.14. From Section 3.23 (the capture rule) the count also leaves out the
+  dudosas whose kind does not count.
 
 ### 3.12 (built in Section 3.12): the capture page
 - REPLACED by 3.13.2 (the alta, the ORDER LAW, the enrollment, the camera picker and the emergency road
@@ -757,6 +871,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
     this road (the mostrador's Aceptar, no password on the phone).
   - The push reply carries the live knobs (the capture block and frame_poll_s, now read from the knob
     everywhere: the FRAME_POLL_S constant is gone), the site's two functions and the camera's source.
+    From Section 3.21 (the capture rule) it also carries the camera's role and kitchen edge and the page's version.
     camara.js's vista viva obeys frame_poll_s and does not start without a loaded state.
   - "Sí, salir" goes back to the camera picker (a kiosk app has no back button), not to /panel.
 
@@ -776,6 +891,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
     of the api never reads as a recovery.
   - 🕶️ is judged only while the camera's frames flow (a dead phone is 📵's job); its cooldown is
     alerts.sharpness_cooldown_min.
+    From Section 3.21 (the capture rule): a camera alert whose problem was fixed rings again when it comes
+    back, one that stays reminds every alerts.sharpness_cooldown_min, and a failed send is tried once more.
   - Mantenimiento silences everything of that site and clears its 📵: when it ends, a camera that
     is still silent cries again.
   - Announced from the bitácora: relevo (the site's chat), raw_logging.auto_off,
@@ -877,7 +994,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   is 2 g; garnishes stay components, and perejil stays even on plates where it may not show.
 
 ## Open promises (the section that keeps each one)
-- The capture rule, the next section (owner, 6 to 11 Nov 2026; HQ holds its whole brief and writes its block, which
+- The capture rule (owner, 6 Nov to 15 Dec 2026; being built as Sections 3.21 to 3.23 by a new build chat, from the
+  cuartel's kit; its ruling under "Rulings in force" holds where this 26 Nov summary differs; Section 3.21.1
   changes CLAUDE.md's hard rules 13 and 14 and this file in its own commit): camera roles only with both functions on,
   and the server decides each plate's type from the side the phone reports; a photo with no plate is discarded first;
   the model's check on every merma plate and a side plate's one call, with dudosas out of the totals unless the
@@ -1024,5 +1142,5 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 
 ## Still forbidden (post-demo): STOP and flag if asked
 Coach screens, pi_csi/usb backends, the MODEL cascade (stays "off"), geometry v2, the báscula, POS,
-public HTTPS (anything beyond the club), multi-org, websockets, record_type edits in review, training
+public HTTPS (anything beyond the club), multi-org, websockets, training
 dataset work, a papelera for reference photos.

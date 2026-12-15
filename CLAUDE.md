@@ -91,10 +91,24 @@ laptop Docker 27.1.1 + Compose v2.29.1-desktop.1; server Docker 29.8.0 + Compose
     knobs.py cannot be written.
 12. Ephemeral means ephemeral: mirilla copies, alignment video and the frame store live in the
     api's RAM only; the rope is mandatory and capped (video_align.max_s), never "never".
-13. The one-way lock: an outgoing plate that looks eaten falls to review flagged; doubt about
-    direction goes to the merma lane WITH direction_dudosa; the reverse correction does not exist.
-14. The browser gatekeeper is real: a function-off direction is discarded on the phone; the server
-    refuses a stray one too.
+13. The capture rule (owner ruling, built in Sections 3.21 to 3.23; the ledger holds it in full): first,
+    a photo with no plate of food is discarded, in every lane. Merma has its check too: a plate the
+    model is sure did not come back from a table vanishes (no row; +1 on the counter; its cost stays
+    as a number), and one it cannot tell is a dudosa. Emplatado keeps its lock (an outgoing plate that
+    looks eaten falls to review flagged) and gains cannot tell; a flagged one counts only once a person
+    verifies it, with its grade. Dudosas stay out of the totals until a person decides or the machine
+    room counts their kind. «Reanalizar» is a person's re-type, both ways, behind its switch, and it
+    skips the check of the type it goes to. The checks act only on a v2 prompt's answer: until Section
+    3.22 builds them and 3.23 makes v2 the default, the code keeps the Fase 2 behavior (the one-way
+    lock; doubt about direction goes to the merma lane WITH direction_dudosa).
+14. The server is the gatekeeper (owner ruling; built in Section 3.22: until then the phone decides, a
+    function-off direction is discarded on the phone and the server refuses a stray one). With both
+    functions on the phone reports only the side a plate came in from, and upload_burst decides its
+    type from the camera's role and calibration (the zones; one model call when no direction was seen)
+    and refuses what the functions or the calibration do not allow: an ambas camera without its
+    calibration, one whose line died by a relevo included, records nothing. With one function there
+    are no roles and no direction step. A site always has at least one function on (the save refuses
+    both off, Section 3.21).
 15. Whitelists are the security model: the knob registry, the butler's three verbs, the keyed-model
     selector. Every dangerous action: double confirm with the visible diff. Every admin action: a
     bitácora row. The admin's name never appears in a public message.
@@ -129,7 +143,8 @@ Windows 11 (Acer Predator) · PowerShell (bash for the rule-20 one-liners) · VS
 python 3.11.5 on host · project folder C:\Users\danie\Downloads\LPQ_VISION · server
 ssh root@lpq-brain · local http://localhost:8000/{api/health,panel,review,galeria,camara,captura,admin,maquinas} ·
 VPS via the club: https://lpq-brain.taild4ddb0.ts.net/... (phone) or http://lpq-brain:8000/... (laptop) ·
-GitHub repo: lpq-vision (private). Claude Code commits; the human pushes from PowerShell.
+GitHub repo: lpq-vision (public for now, private when the project is finished: owner, 14 Dec). Claude Code
+commits; the human pushes from PowerShell.
 
 ## Session-logging model thresholds
 Warn at 7 / 12 / 15 exchanges (update when the model changes).
