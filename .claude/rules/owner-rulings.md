@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21.3 (HEAD was 95b7f94, Section 3.21.2).
+- Last update: Section 3.21.4 (HEAD was 0fbbede, Section 3.21.3).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -202,7 +202,13 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 - After an update (owner, 11 Nov; 3.21): a capture page left from before it stops, says "Se actualizó el sistema" and
   comes back with one tap, and the bot tells each restaurant's group once; a plain restart stops nobody. The push
   reply carries the page's version for it, and the camera's role and kitchen edge for the phone's screen. It works
-  from the update after the one that brings it.
+  from the update after the one that brings it. As built (3.21.4): the version is one fingerprint of the three files
+  a phone loads for /captura (captura.html, captura.js, app.js), so an update that leaves them as they were stops
+  nobody and sends no message, like a plain restart. The bot keeps the last version in the bitácora (action
+  captura.version, the system's own row) and at its start, when the build's version differs, tells each active
+  restaurant that has a phone camera, once (none in mantenimiento); the first start that writes it tells nobody. A
+  phone's browser may not give the screen-on lock back after the tap's reload: the page then shows its screen-on
+  button, as at every start (to be seen on a real phone at 3.21's server check).
 - The texts: every new text is the owner's, decided one by one (26 Nov to 15 Dec); HQ's brief holds them and each
   section builds its own. The helps of Funciones and Rol stay as they are.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing

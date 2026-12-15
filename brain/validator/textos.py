@@ -137,6 +137,10 @@ CATALOG: tuple[Texto, ...] = (
        "hayan sacado.",
        "📱 «{nombre}» pide entrar como la cámara {sitio}/{camara}. El admin lo acepta o lo rechaza en el mostrador: "
        "Sitios y cuentas.", **_SC, nombre="Juan"),
+    _t("sistema_actualizado", "site", "Una vez por actualización que cambia la página de captura, al grupo de "
+       "cada restaurante con cámaras de teléfono (no si está en mantenimiento).",
+       "🔄 Se actualizó el sistema: en cada teléfono que es cámara de {sitio}, toquen «▶ Volver a capturar» "
+       "para seguir.", sitio="demo"),
     _t("extension_fin", "site", "Cuando termina la extensión de horario de la noche.",
        "🟢 Terminó la extensión de hoy en {sitio}: vuelve el horario normal ({apertura} a {cierre}).",
        sitio="demo", apertura="07:00", cierre="22:00"),

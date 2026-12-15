@@ -610,6 +610,15 @@ LAST_REBOOT_AT = "SELECT MAX(ts) AS ts FROM admin_log WHERE action = 'reboot'"
 # The bot's read-only cursor: the action and its detail, NEVER the name.
 ADMIN_LOG_MAX_ID = "SELECT COALESCE(MAX(id), 0) AS id FROM admin_log"
 
+# The newest row of one action (Section 3.21: the capture page's version the bot last wrote down).
+ADMIN_LOG_LAST_OF = """
+SELECT id, detail
+FROM admin_log
+WHERE action = %(action)s
+ORDER BY id DESC
+LIMIT 1
+"""
+
 ADMIN_LOG_AFTER = """
 SELECT id, ts, action, detail
 FROM admin_log

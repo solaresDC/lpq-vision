@@ -84,7 +84,7 @@ from api.auth import (
 from brain.capture.backends import PHOTO_ROOT
 from brain.db import queries as q
 from brain.db.migrations import REVIEW_NOT_PLATE, REVIEW_STATUSES, REVIEW_UNREVIEWED, REVIEW_VERIFIED
-from brain.validator import knobs
+from brain.validator import knobs, pagina
 from brain.validator.models import (
     PRESENTATION_PROMPT_VERSION,
     PROMPT_VERSION,
@@ -383,7 +383,9 @@ async def push_frame(
     is watching (keep pushing) and whether its capture is paused by the alignment mode. The page
     knobs ride this reply (Section 3.12): the guard knobs (THIS site's values since 3.13), the push
     cadence, the site's two functions and the camera's source, so the page obeys a change mid-flight
-    with zero extra requests. THAT site's gafete or the pass of the phone on THAT camera (the wall,
+    with zero extra requests. From Section 3.21 it also carries the camera's role and kitchen edge (the
+    phone's sign and arrows follow a change at the next copy) and the capture page's version (a page
+    that loaded an older one stops and asks for one tap). THAT site's gafete or the pass of the phone on THAT camera (the wall,
     3.13.2); the slot remembers which one sent it. A copy under the site's black floor starts or
     extends the camera's black streak; a brighter one ends it, and so does a pause longer than
     BLACK_GAP_PUSHES."""
@@ -422,7 +424,7 @@ async def push_frame(
         _FRAMES[key] = FrameSlot(jpeg=data, ts=now, sharpness=score, luma=luma, black_since=since, by=by)
         watching = _is_watched(key, now)
         align = _align_state(key, now)
-    return {
+    reply: dict[str, Any] = {
         "watching": watching,
         "sharpness": score,
         "align": align,
@@ -430,7 +432,12 @@ async def push_frame(
         "frame_poll_s": cfg.capture.frame_poll_s,
         "funciones": site_cfg.funciones.model_dump(),
         "source": cam.source,
+        "role": cam.role,
+        "version": pagina.captura_version(),
     }
+    if cam.kitchen_edge is not None:            # absent = not calibrated, as in the camera's stage
+        reply["kitchen_edge"] = cam.kitchen_edge
+    return reply
 
 
 @router.get("/api/camera/frame")
@@ -747,6 +754,7 @@ async def captura_yo(request: Request, response: Response) -> Any:
     out = await asyncio.to_thread(_yo, pase_hash(token) if token else None, enlace_codigo(raw), bool(raw.strip()),
                                   load_config())
     known = out.pop("_known")
+    out["version"] = pagina.captura_version()     # Section 3.21: the page keeps the first one as its own
     if token is None:
         set_pase(response, new_pase())
     elif known:

@@ -53,7 +53,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from brain.adapter import raw_log
 from brain.db import queries as q
-from brain.validator import knobs, textos
+from brain.validator import knobs, pagina, textos
 from brain.validator.models import Config, HorarioConfig, load_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -80,6 +80,7 @@ QUIEN_MAX = 60                               # the Telegram name kept in an hour
 BITACORA_HORARIO = "horario.cambio"          # the bitácora action of every hour change (/extender's included)
 BITACORA_LOOKBACK = 200                      # bitácora ids read again every round: a row whose transaction commits
                                              # after a newer row's (its id taken first) is still announced, once
+BITACORA_PAGINA = "captura.version"          # the bitácora action that keeps the capture page's version (3.21)
 
 _HORA_RE = re.compile(r"^(\d{1,2}):(\d{2})\Z")
 _MAS_RE = re.compile(r"^\+(?:(\d{1,2})h(?:(\d{1,2})m?)?|(\d{1,4})m)\Z")
@@ -460,6 +461,7 @@ class DbState:
     failed_newest: tuple[datetime | None, int] = (None, 0)       # the cursor's origin (baseline reads)
     log_rows: list[dict[str, Any]] = field(default_factory=list)  # bitácora rows of the lookback window and after
     log_max_id: int = 0
+    page_seen: str | None = None        # the capture page's version the bitácora last holds (None: no row yet)
     sites: list[dict[str, Any]] = field(default_factory=list)     # every sites row
     keys: dict[str, str] = field(default_factory=dict)            # site -> gafete (never logged)
     cambios: dict[str, list[dict[str, Any]]] = field(default_factory=dict)   # site -> its recent hour changes
@@ -599,6 +601,21 @@ def rule_silent_worker(state: BotState, db: DbState, cfg: Config, now: datetime)
         if not quiet:
             return [Msg("analista_volvio")]
     return []
+
+
+def rule_update(seen: str | None, version: str, cfg: Config, sites: Iterable[str]) -> tuple[bool, list[Msg]]:
+    """Section 3.21 (owner, 11 Nov): after an update that changed the capture page, each restaurant's group is told
+    once to tap the button on its camera phones. seen: the version the bitácora last holds (None: none yet);
+    version: the one this build serves; sites: the active ones that are not in mantenimiento. Answers (write the
+    new version down?, the messages). The first version ever written tells nobody (no page had the code to stop);
+    the same version (a plain restart) writes nothing and tells nobody; a restaurant without a phone camera gets
+    no message."""
+    if not version or version == seen:
+        return False, []
+    if seen is None:
+        return True, []
+    return True, [Msg("sistema_actualizado", {"sitio": site}, site=site) for site in sites
+                  if any(cam.source == "phone" for cam in cfg.sites[site].cameras.values())]
 
 
 def rule_raw_log(state: BotState, cfg: Config, now: datetime) -> list[Msg]:
@@ -871,6 +888,8 @@ def read_db(cfg: Config, state: BotState) -> DbState:
             newest = conn.execute(q.BOT_FAILED_CURSOR).fetchone()
             db.failed_newest = (newest["finished_at"], int(newest["id"])) if newest else (None, 0)
             db.log_max_id = int(conn.execute(q.ADMIN_LOG_MAX_ID).fetchone()["id"])
+            seen = conn.execute(q.ADMIN_LOG_LAST_OF, {"action": BITACORA_PAGINA}).fetchone()
+            db.page_seen = str((seen["detail"] or {}).get("version") or "") if seen else None
             db.log_rows = conn.execute(q.ADMIN_LOG_BETWEEN, {
                 "after_id": db.log_max_id - BITACORA_LOOKBACK, "upto": db.log_max_id,
             }).fetchall()
@@ -885,6 +904,13 @@ def read_db(cfg: Config, state: BotState) -> DbState:
                 rows = conn.execute(q.BOT_RECENT_SHARPNESS, {"site": site, "camera": camera, "n": n}).fetchall()
                 db.sharpness[(site, camera)] = [float(r["sharpness"]) for r in rows]
     return db
+
+
+def note_page_version(version: str, antes: str | None) -> None:
+    """One bitácora row, the system's own (no user): the capture page's version this build serves."""
+    with q.connect() as conn:
+        conn.execute(q.INSERT_ADMIN_LOG, {"usuario": None, "action": BITACORA_PAGINA,
+                                          "detail": Jsonb({"version": version, "antes": antes})})
 
 
 def _site_rows() -> list[dict[str, Any]]:
@@ -1197,6 +1223,7 @@ class Bot:
                 take_log_baseline(state, db)
                 state.baseline_ready = True
                 rule_extension_end(state, nights, now, announce=False)
+                messages += await self.updated(cfg, db, judged_sites)
             else:
                 messages += rule_failures(state, db)
                 fresh = take_log_rows(state, db.log_rows)
@@ -1215,6 +1242,22 @@ class Bot:
         for msg in messages:
             await self.send(app, msg, cfg, overrides)
         return messages
+
+    async def updated(self, cfg: Config, db: DbState, sites: list[str]) -> list[Msg]:
+        """Once per start, at the first good read (Section 3.21): the capture page's version against the one the
+        bitácora holds. A new one is written down FIRST, then its messages go out (so a group is never told
+        twice); when the row cannot be written nobody is told, and the next start tries again."""
+        version = pagina.captura_version()
+        write, out = rule_update(db.page_seen, version, cfg, sites)
+        if not write:
+            return []
+        try:
+            await asyncio.to_thread(note_page_version, version, db.page_seen)
+        except Exception as exc:
+            log.warning("the capture page's version was not written (%s): nobody is told", type(exc).__name__)
+            return []
+        log.info("capture page version written: %d restaurant(s) to tell", len(out))
+        return out
 
     def poll_s(self) -> int:
         return self.cfg.alerts.poll_s if self.cfg is not None else POLL_S_DEFAULT

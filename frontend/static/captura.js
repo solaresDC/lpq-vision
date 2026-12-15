@@ -18,7 +18,10 @@
 // or another link. The screen stays awake while capturing (Screen Wake Lock, asked with a tap, since a
 // phone's browser wants one). One tab captures: the newest one; the others stop and offer
 // "▶ Capturar aquí". The live knobs ride the push reply (Section 3.12): the guard knobs, the push
-// cadence, the site's two functions.
+// cadence, the site's two functions. From Section 3.21 also the camera's role and kitchen edge (the sign and the
+// arrows follow a change at the next copy) and the page's version: a page left from before an update stops, says
+// "Se actualizó el sistema" and loads the new page with one tap (it works from the update AFTER the one that
+// brought this code: an older page does not have it).
 // Section 3.13: the guard knobs and the burst size are THIS site's own values, and a burst that is
 // all black comes back refused with black: true (counted as discarded, never as an error).
 // This file never uses the dollar sign (the build's transport rule): strings are joined with +.
@@ -91,6 +94,7 @@ const S = {
   watching: false, align: { active: false }, countdownTimer: null, secondsLeft: 0,
   lastPushAt: 0, pushGen: 0, sampleTimer: null, watchTimer: null,
   waitGen: 0, wake: null, wakeAsking: false,
+  version: "", latest: "",       // this page's own version (the first answer after loading) and the server's now
 };
 if (S.code) setStopped(false);  // a link opened: a fresh start, whatever this tab did before
 let exitReset = () => {};       // the exit control's reset, set once the control is wired (a stop puts it back)
@@ -161,8 +165,15 @@ async function askYo() {
   let data = {};
   try { data = await res.json(); } catch (err) { /* the error line below says it */ }
   if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  if (data.version) {
+    if (!S.version) S.version = data.version;        // the first answer after loading: this page's own version
+    S.latest = data.version;
+  }
   return data;
 }
+
+// Section 3.21 (owner, 11 Nov): the server now serves a newer capture page than the one this tab loaded.
+function outdated() { return Boolean(S.version && S.latest && S.latest !== S.version); }
 
 const sameCamera = (a, b) => Boolean(a && b && a.site === b.site && a.camera === b.camera);
 
@@ -201,6 +212,7 @@ async function reconcile(note) {
 function resume() {
   setStopped(false);
   dropCode();
+  if (outdated()) { location.reload(); return; }      // after an update the tap loads the new page, which starts by itself
   reconcile();
 }
 
@@ -247,6 +259,7 @@ function route(yo, note) {
     case "capturar":
       dropCode();
       if (S.stopped) showStopped();                   // stopped by the person: never starts by itself
+      else if (outdated()) { headerFor(yo); showUpdated(aviso); }   // after an update: it waits for the tap
       else beginCapture(yo, aviso);
       return;
     case "pendiente":
@@ -409,6 +422,17 @@ function showPending(yo, asked) {
       backTo(now));
     return false;
   });
+}
+
+// Section 3.21 (owner, 11 Nov): after an update the page stops and says why, and nothing starts by itself. The tap
+// on its button loads the new page (resume), which captures again. note: the server's reason line, when it has one.
+function showUpdated(note) {
+  if (S.running) stopCapture();
+  showScreen(
+    el("h2", { text: "Se actualizó el sistema" }),
+    el("p", { text: "Toca el botón para seguir capturando." }),
+    note ? el("p", { class: "warnline", text: note }) : null,
+    bigButton("▶ Volver a capturar " + S.camera, resume));
 }
 
 // A deactivated site (the link's, or the phone's own): the page waits by itself and goes on when it is active
@@ -690,6 +714,18 @@ function applyLive(data) {
       + ", presentación " + (S.funciones.presentacion ? "encendida" : "apagada"));
     paintRole();
   }
+  // Section 3.21: the camera's role and kitchen edge ride the reply too, so the sign and the arrows follow a change
+  // made in the mostrador or in Cámara at the next copy (a reply without a role leaves the stage as it is).
+  if (data.role && S.cam) {
+    const edge = data.kitchen_edge || null;
+    const roleChanged = data.role !== S.cam.role;
+    if (roleChanged || edge !== S.cam.kitchen_edge) {
+      S.cam = { role: data.role, source: data.source || S.cam.source, kitchen_edge: edge };
+      log(roleChanged ? "rol nuevo: " + (ROLE_ES[data.role] || data.role)
+        : (edge ? "borde-cocina nuevo: " + EDGE_ES[edge] : "borde-cocina borrado"));
+      paintRole();
+    }
+  }
 }
 
 // The loop carries a generation number: the watchdog can abandon a stuck generation and start a
@@ -707,6 +743,8 @@ async function pushLoop(gen) {
         const data = await bodyOf(res);
         if (!S.running || gen !== S.pushGen) return;          // stopped while the copy traveled
         if (res.ok) {
+          if (data.version) S.latest = data.version;
+          if (outdated()) { showUpdated(); return; }           // Section 3.21: stop, say why, wait for the tap
           S.lastPushAt = Date.now();
           S.watching = Boolean(data.watching);
           applyLive(data);
