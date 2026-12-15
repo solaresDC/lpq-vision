@@ -329,6 +329,21 @@ def _aviso_dado(phone_id: int, site: str, camera: str) -> None:
         _AVISOS.setdefault(phone_id, {})[(site, camera)] = time.monotonic()
 
 
+def olvida_aviso(site: str, camera: str, phone_id: int | None = None) -> None:
+    """Section 3.21 (the smoke-alarm rule): a request that was answered is over, so the next one is news again.
+    Rechazar and Sacar forget that phone's mark for that camera; Aceptar forgets the camera's marks of every phone
+    (the accepted one, and the others that heard the camera has its phone). The PEDIR_AVISO_S window stays only
+    for a phone that asks again while its request still waits."""
+    with _LOCK:
+        for pid in list(_AVISOS) if phone_id is None else [phone_id]:
+            marks = _AVISOS.get(pid)
+            if marks is None:
+                continue
+            marks.pop((site, camera), None)
+            if not marks:
+                del _AVISOS[pid]
+
+
 def _is_watched(key: tuple[str, str], now: datetime) -> bool:
     until = _WATCHED.get(key)
     return until is not None and until > now

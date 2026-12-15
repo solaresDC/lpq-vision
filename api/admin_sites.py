@@ -239,6 +239,8 @@ def audit(site_cfg: SiteConfig) -> list[str]:
     (owner's ruling): first a 🟢 line that says what the site measures (both functions, or only one: a choice, not an
     error), with "Cámaras y funciones en orden." when nothing fails; under it a 🔴 line for each thing that does not add
     up. With both functions off there is nothing to measure: only the 🔴 lines."""
+    # Section 3.21: the docstring's last sentence no longer applies (a site with both functions off is never saved
+    # or loaded: the save refuses it).
     f = site_cfg.funciones
     cams = site_cfg.cameras
     notes: list[str] = []
@@ -1709,6 +1711,7 @@ async def aceptar_telefono(site: str, camera: str, phone_id: int, session: Sessi
     pase, notes = await _db_and_config(db_work, ops, _same_camera(site, camera, cam))
     forget_fuera(pase)
     _note_all(notes)
+    lane.olvida_aviso(site, camera)               # Section 3.21: every request for this camera was answered
     log.info("phone accepted %s/%s telefono=%d relevo=%s user=%s", site, camera, phone_id, relevo, session.user)
     return await _view_of(site)
 
@@ -1730,6 +1733,7 @@ async def rechazar_telefono(site: str, camera: str, phone_id: int, session: Sess
         return _drop_request(conn, phone, f"No te aceptaron en {camera}.")
 
     _note_all([await asyncio.to_thread(_tx, work)])
+    lane.olvida_aviso(site, camera, phone_id)     # Section 3.21: answered, so its next request is posted again
     log.info("phone refused %s telefono=%d user=%s", site, phone_id, session.user)
     return await _view_of(site)
 
@@ -1752,6 +1756,7 @@ async def sacar_telefono(site: str, camera: str, phone_id: int, session: Session
         return _release(conn, phone, f"Te sacaron de {camera}: para volver, abre el enlace de la cámara.")
 
     _note_all([await asyncio.to_thread(_tx, work)])
+    lane.olvida_aviso(target, camera, phone_id)   # Section 3.21: taken out, so its next request is posted again
     log.info("phone out %s telefono=%d user=%s", target, phone_id, session.user)
     return await _view_of(target)
 

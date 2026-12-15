@@ -501,13 +501,18 @@ class BotState:
     log_floor: int = 0                  # the baseline's last id minus the lookback: older rows are never announced
     log_seen: set[int] = field(default_factory=set)   # the ids already handled inside the lookback window
     backlog_active: bool = False
+    backlog_last: datetime | None = None    # when cola_atorada last rang: its reminder's clock (Section 3.21)
     worker_quiet: bool = False
+    worker_last: datetime | None = None     # when the stall last rang: its reminder's clock
+    worker_brake: bool | None = None        # the brake (queue_paused) as last seen
+    worker_since: datetime | None = None    # the brake's last change: the analyst's clock restarts there
     api_down_since: datetime | None = None
     api_last_reminder: datetime | None = None
     api_up_since: datetime | None = None
     lens_last: dict[tuple[str, str], datetime] = field(default_factory=dict)
     black_last: dict[tuple[str, str], datetime] = field(default_factory=dict)
     silent: set[tuple[str, str]] = field(default_factory=set)
+    silent_last: dict[tuple[str, str], datetime] = field(default_factory=dict)   # when its silence last rang
     align_active: dict[tuple[str, str], bool] = field(default_factory=dict)
     ended: set[tuple[str, str]] = field(default_factory=set)    # later closes whose end was handled
     raw_log_first_seen: datetime | None = None
@@ -515,6 +520,13 @@ class BotState:
 
 
 # --- the rules: pure functions returning the messages ---------------------------------------
+
+def reminder_of(cfg: Config, site: str | None = None) -> timedelta:
+    """Section 3.21 (owner, 7 Nov, the smoke-alarm rule): how often an alert is repeated while its problem stays:
+    alerts.sharpness_cooldown_min (a camera alert uses its site's value, a machine alert the global one), never
+    under a minute. A problem that was fixed and comes back does not wait for it: it rings after its own timer."""
+    return timedelta(minutes=max(1, knobs.effective(cfg, "alerts.sharpness_cooldown_min", site)))
+
 
 def rule_api(state: BotState, api: ApiState, now: datetime) -> list[Msg]:
     out: list[Msg] = []
@@ -537,13 +549,17 @@ def rule_api(state: BotState, api: ApiState, now: datetime) -> list[Msg]:
     return out
 
 
-def rule_backlog(state: BotState, db: DbState, cfg: Config) -> list[Msg]:
+def rule_backlog(state: BotState, db: DbState, cfg: Config, now: datetime) -> list[Msg]:
+    """cola_atorada when the queue passes its threshold, and again every reminder while it stays above it
+    (Section 3.21); cola_normal when it comes back under."""
     umbral = cfg.alerts.backlog_threshold
-    if db.pending > umbral and not state.backlog_active:
-        state.backlog_active = True
+    if db.pending > umbral:
+        if state.backlog_active and now - (state.backlog_last or now) < reminder_of(cfg):
+            return []
+        state.backlog_active, state.backlog_last = True, now
         return [Msg("cola_atorada", {"pendientes": db.pending, "umbral": umbral})]
-    if db.pending <= umbral and state.backlog_active:
-        state.backlog_active = False
+    if state.backlog_active:
+        state.backlog_active, state.backlog_last = False, None
         return [Msg("cola_normal", {"pendientes": db.pending})]
     return []
 
@@ -559,16 +575,29 @@ def rule_failures(state: BotState, db: DbState) -> list[Msg]:
 
 def rule_silent_worker(state: BotState, db: DbState, cfg: Config, now: datetime) -> list[Msg]:
     """😶 once while plates wait and nothing finishes; "cola en pausa" instead while the queue is paused."""
+    # Section 3.21 (the smoke-alarm rule): no longer once. While the stall stays it rings again every reminder.
+    # Its mark goes when a plate finishes (analista_volvio), when the queue empties, and when the brake changes:
+    # the analyst's clock restarts at that change, so a new stall rings again and a brake just released never
+    # rings at once.
+    paused = bool(cfg.queue_paused)
+    if state.worker_brake is not None and paused != state.worker_brake:
+        state.worker_since = now
+        state.worker_quiet, state.worker_last = False, None
+    state.worker_brake = paused
     window = cfg.alerts.worker_silence_min
-    quiet = db.last_done_at is None or now - db.last_done_at > timedelta(minutes=window)
-    if db.pending > 0 and quiet and not state.worker_quiet:
-        state.worker_quiet = True
-        if cfg.queue_paused:
+    clocks = [moment for moment in (db.last_done_at, state.worker_since) if moment is not None]
+    quiet = not clocks or now - max(clocks) > timedelta(minutes=window)
+    if db.pending > 0 and quiet:
+        if state.worker_quiet and now - (state.worker_last or now) < reminder_of(cfg):
+            return []
+        state.worker_quiet, state.worker_last = True, now
+        if paused:
             return [Msg("cola_en_pausa", {"pendientes": db.pending})]
         return [Msg("analista_callado", {"minutos": window, "pendientes": db.pending})]
-    if state.worker_quiet and not quiet:
-        state.worker_quiet = False
-        return [Msg("analista_volvio")]
+    if state.worker_quiet:
+        state.worker_quiet, state.worker_last = False, None
+        if not quiet:
+            return [Msg("analista_volvio")]
     return []
 
 
@@ -595,8 +624,11 @@ def rule_lens(state: BotState, db: DbState, cfg: Config, now: datetime, judged_s
             continue
         n = knobs.effective(cfg, "alerts.sharpness_n", site)
         piso = knobs.effective(cfg, "alerts.sharpness_min", site)
-        cooldown = timedelta(minutes=knobs.effective(cfg, "alerts.sharpness_cooldown_min", site))
-        if len(scores) < n or any(s >= piso for s in scores[:n]):
+        cooldown = reminder_of(cfg, site)
+        if len(scores) < n:
+            continue
+        if any(s >= piso for s in scores[:n]):
+            state.lens_last.pop((site, camera), None)   # Section 3.21: a sharp photo ends the problem; dirty again rings again
             continue
         last = state.lens_last.get((site, camera))
         if last is not None and now - last < cooldown:
@@ -637,8 +669,11 @@ def rule_silent_site(state: BotState, judged: Iterable[CamJudge], now: datetime)
                 out.append(Msg("sitio_volvio", {"sitio": cam.site, "camara": cam.camera}, site=cam.site))
             continue
         quiet = now - max(cam.last_frame_at or cam.boot_at, cam.opened)
-        if key not in state.silent and quiet > cam.window:
+        # Section 3.21: while the camera stays silent it rings again every reminder (cam.cooldown).
+        again = key in state.silent and now - state.silent_last.get(key, now) >= cam.cooldown
+        if (key not in state.silent and quiet > cam.window) or again:
             state.silent.add(key)
+            state.silent_last[key] = now
             out.append(Msg("pi_callada" if cam.pi else "sitio_callado", {
                 "sitio": cam.site, "camara": cam.camera, "minutos": int(quiet.total_seconds() // 60),
             }, site=cam.site))
@@ -650,9 +685,14 @@ def rule_black(state: BotState, judged: Iterable[CamJudge], now: datetime) -> li
     the night is black and never screams. A dead phone is the silent site's job, not this one's."""
     out: list[Msg] = []
     for cam in judged:
+        key = (cam.site, cam.camera)
+        if cam.fresh and cam.black_for_s is None:
+            # Section 3.21: it sees light again, so the problem ended: a new black rings after black_timer_s,
+            # without waiting the reminder. A black that stays keeps reminding every cam.cooldown.
+            state.black_last.pop(key, None)
+            continue
         if not cam.inside or not cam.fresh or cam.black_for_s is None or cam.black_for_s <= cam.black_timer_s:
             continue
-        key = (cam.site, cam.camera)
         last = state.black_last.get(key)
         if last is not None and now - last < cam.cooldown:
             continue
@@ -755,7 +795,7 @@ def forget_deleted(state: BotState, rows: Iterable[Mapping[str, Any]]) -> None:
             match = (lambda key, s=site: key[0] == s)
         else:
             continue
-        for marks in (state.lens_last, state.black_last, state.align_active):
+        for marks in (state.lens_last, state.black_last, state.align_active, state.silent_last):
             for key in [k for k in marks if match(k)]:
                 del marks[key]
         state.silent = {k for k in state.silent if not match(k)}
@@ -1058,6 +1098,7 @@ class Bot:
         self.cfg: Config | None = None            # the last config that loaded (a broken edit never stops the bot)
         self.chats: dict[str, str] = {}           # the last destinations map read from the database
         self.task: asyncio.Task[None] | None = None
+        self.retry: list[tuple[str, str, str]] = []   # (chat, text, key): sends Telegram failed, tried once more
 
     def config(self) -> Config:
         try:
@@ -1084,8 +1125,20 @@ class Bot:
             try:
                 await app.bot.send_message(chat_id=chat, text=text)
             except Exception as exc:
-                log.error("send of %s failed (%s)", msg.key, type(exc).__name__)
+                log.error("send of %s failed (%s): one more try at the next round", msg.key, type(exc).__name__)
+                self.retry.append((chat, text, msg.key))
         log.info("sent %s to %d chat(s)", msg.key, len(chats))
+
+    async def resend(self, app: Application) -> None:
+        """Section 3.21 (owner, 7 Nov): a message Telegram failed to deliver is tried ONE more time, at the next
+        round, and only then: a second failure is logged and the message is dropped."""
+        again, self.retry = self.retry, []
+        for chat, text, key in again:
+            try:
+                await app.bot.send_message(chat_id=chat, text=text)
+                log.info("resent %s", key)
+            except Exception as exc:
+                log.error("resend of %s failed (%s): dropped", key, type(exc).__name__)
 
     def judge(self, cfg: Config, db: DbState, api: ApiState, now: datetime, sites: list[str]) -> list[CamJudge]:
         boot_at = now - timedelta(seconds=api.up_s) if api.up_s is not None else (self.state.api_up_since or now)
@@ -1099,7 +1152,7 @@ class Bot:
             opened = dia.open or dia.base.open
             window = timedelta(minutes=knobs.effective(cfg, "alerts.silent_site_min", site))
             timer = knobs.effective(cfg, "alerts.black_timer_s", site)
-            cooldown = timedelta(minutes=knobs.effective(cfg, "alerts.sharpness_cooldown_min", site))
+            cooldown = reminder_of(cfg, site)
             for camera, camera_cfg in cfg.sites[site].cameras.items():
                 cam = api.cameras.get((site, camera), CamState())
                 last = now - timedelta(seconds=cam.age_s) if cam.age_s is not None else None
@@ -1150,7 +1203,7 @@ class Bot:
                 messages += rule_bitacora(fresh, cfg, now)
                 forget_deleted(state, fresh)        # Section 3.19.2: a removed camera's marks go
                 messages += rule_extension_end(state, nights, now)
-            messages += rule_backlog(state, db, cfg)
+            messages += rule_backlog(state, db, cfg, now)
             messages += rule_silent_worker(state, db, cfg, now)
             messages += rule_lens(state, db, cfg, now, judged_sites)
             if api.ok:
@@ -1158,6 +1211,7 @@ class Bot:
                 messages += rule_silent_site(state, judged, now)
                 messages += rule_black(state, judged, now)
         messages += rule_raw_log(state, cfg, now)
+        await self.resend(app)        # Section 3.21: last round's failed sends, once more, before this round's
         for msg in messages:
             await self.send(app, msg, cfg, overrides)
         return messages

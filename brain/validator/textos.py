@@ -63,6 +63,10 @@ def _t(key: str, familia: Familia, cuando: str, texto: str, **fichas: str) -> Te
 
 _SC = {"sitio": "demo", "camara": "barra-1"}   # the example site/camera every site message shows
 
+# Section 3.21 (owner, the smoke-alarm rule): the end of the "cuando" line of the alerts that repeat.
+REPITE = " Se repite cada alerts.sharpness_cooldown_min mientras siga."
+REPITE_Y_VUELVE = " Se repite cada alerts.sharpness_cooldown_min mientras siga; si se arregla y vuelve, avisa otra vez."
+
 CATALOG: tuple[Texto, ...] = (
     # --- all chats ---
     _t("saludo", "all", "Cada vez que el bot arranca: reinicio, apagón o despliegue.",
@@ -73,7 +77,7 @@ CATALOG: tuple[Texto, ...] = (
        "respondía, o tomó la orden y nada se reinició en 3 min (lo manda la ventanilla, solo a los chats avisados).",
        "✅ El reinicio anunciado no se hizo: el cerebro sigue en línea."),
     # --- machine families ---
-    _t("cola_atorada", "machine", "Cuando los platos pendientes pasan el umbral de la cola.",
+    _t("cola_atorada", "machine", "Cuando los platos pendientes pasan el umbral de la cola." + REPITE,
        "📈 Cola atorada: {pendientes} platos esperando (umbral {umbral}). El analista no da abasto.",
        pendientes="31", umbral="25"),
     _t("cola_normal", "machine", "Cuando la cola atorada vuelve bajo el umbral.",
@@ -81,10 +85,10 @@ CATALOG: tuple[Texto, ...] = (
     _t("analisis_fallido", "machine", "Cuando un plato agota sus intentos de análisis.",
        "❌ El análisis del plato #{plato} falló definitivamente tras {intentos} intentos (job {job}): {error}",
        plato="166", intentos="3", job="412", error="Timeout: la llamada tardó demasiado"),
-    _t("analista_callado", "machine", "Cuando hay platos esperando y el analista no termina ninguno a tiempo.",
+    _t("analista_callado", "machine", "Cuando hay platos esperando y el analista no termina ninguno a tiempo." + REPITE,
        "😶 El analista lleva más de {minutos} min sin terminar nada y hay {pendientes} platos esperando. ¿Está vivo el worker?",
        minutos="10", pendientes="7"),
-    _t("cola_en_pausa", "machine", "En lugar del aviso anterior, cuando la cola está en pausa desde el mostrador.",
+    _t("cola_en_pausa", "machine", "En lugar del aviso anterior, cuando la cola está en pausa desde el mostrador." + REPITE,
        "⏸️ La cola está en pausa: {pendientes} platos esperan hasta que alguien la reanude en el mostrador.",
        pendientes="7"),
     _t("analista_volvio", "machine", "Cuando el analista vuelve a terminar platos.",
@@ -107,16 +111,16 @@ CATALOG: tuple[Texto, ...] = (
        "recupérala en el mostrador: Sitios y cuentas → Eliminadas.",
        usuario="gerente.roma", numero="7", dias="5", fecha="12 nov 2026"),
     # --- site families ---
-    _t("lente_sucio", "site", "Cuando las últimas fotos de una cámara salen borrosas.",
+    _t("lente_sucio", "site", "Cuando las últimas fotos de una cámara salen borrosas." + REPITE_Y_VUELVE,
        "🧽 Lente sucio en {sitio}/{camara}: las últimas {n} fotos salieron borrosas (nitidez {valores}, piso {piso}). Limpien el vidrio de la cámara.",
        **_SC, n="3", valores="41, 38, 44", piso="60"),
-    _t("camara_tapada", "site", "Cuando una cámara ve negro dentro del horario de servicio.",
+    _t("camara_tapada", "site", "Cuando una cámara ve negro dentro del horario de servicio." + REPITE_Y_VUELVE,
        "🕶️ Algo tapa la cámara {sitio}/{camara}: lleva {segundos} s viendo negro en horario de servicio. Revisen que nada esté encima del lente.",
        **_SC, segundos="130"),
-    _t("sitio_callado", "site", "Cuando la cámara de un teléfono deja de mandar imagen dentro del horario de servicio.",
+    _t("sitio_callado", "site", "Cuando la cámara de un teléfono deja de mandar imagen dentro del horario de servicio." + REPITE,
        "📵 El sitio {sitio} está callado: la cámara {camara} no manda imagen desde hace {minutos} min en horario de servicio. ¿Se apagó el teléfono o se cerró la página de captura?",
        **_SC, minutos="6"),
-    _t("pi_callada", "site", "Cuando la Pi de una cámara deja de mandar imagen dentro del horario de servicio.",
+    _t("pi_callada", "site", "Cuando la Pi de una cámara deja de mandar imagen dentro del horario de servicio." + REPITE,
        "📵 La Pi de {sitio}/{camara} no manda imagen desde hace {minutos} min en horario de servicio. Un teléfono puede "
        "tomar su lugar con el enlace de esa cámara (en el mostrador, Sitios y cuentas).",
        **_SC, minutos="6"),
@@ -128,7 +132,9 @@ CATALOG: tuple[Texto, ...] = (
        "🟢 Alineación terminada en {sitio}/{camara}: la captura despertó.", **_SC),
     _t("relevo", "site", "Cuando una cámara cambia de fuente (relevo): el admin acepta un teléfono en ella, o vuelve a su Pi.",
        "🟢 {sitio}/{camara} cambió de fuente (ahora: {fuente}).", **_SC, fuente="teléfono de emergencia"),
-    _t("telefono_pide", "site", "Cuando un teléfono abre el enlace de una cámara y pide ser esa cámara.",
+    _t("telefono_pide", "site", "Cuando un teléfono abre el enlace de una cámara y pide ser esa cámara. El mismo "
+       "teléfono que pide otra vez en 10 min no se repite, salvo que su pedido anterior ya se haya contestado o lo "
+       "hayan sacado.",
        "📱 «{nombre}» pide entrar como la cámara {sitio}/{camara}. El admin lo acepta o lo rechaza en el mostrador: "
        "Sitios y cuentas.", **_SC, nombre="Juan"),
     _t("extension_fin", "site", "Cuando termina la extensión de horario de la noche.",

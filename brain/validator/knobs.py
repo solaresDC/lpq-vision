@@ -119,8 +119,10 @@ REGISTRY: tuple[Knob, ...] = (
        "Cuántas fotos borrosas seguidas disparan la alerta de lente sucio.",
        "3", "3.", minimum=1, maximum=20, per_site=True),
     _k("alerts.sharpness_cooldown_min", "int", "alertas",
-       "Minutos de silencio después de una alerta de lente sucio o de cámara tapada.",
-       "60", "60 min.", minimum=0, maximum=1440, per_site=True),
+       "Cada cuántos minutos se repite una alerta mientras su problema sigue (lente sucio, cámara tapada, cámara "
+       "callada, analista callado, cola en pausa, cola atorada). Si el problema se arregla y vuelve, avisa otra vez "
+       "sin esperar este tiempo.",
+       "60", "60 min.", minimum=1, maximum=1440, per_site=True),
     _k("alerts.black_luma_max", "float", "alertas",
        "Brillo promedio (de 0 a 255) por debajo del cual una imagen cuenta como negra.",
        "12", "12: negro de verdad, no un local con poca luz.", minimum=1, maximum=80, per_site=True),
