@@ -467,6 +467,14 @@ class SiteConfig(BaseModel):
     def _overrides_none_is_empty(cls, value: Any) -> Any:
         return {} if value is None else value
 
+    @model_validator(mode="after")
+    def _one_function_on(self) -> "SiteConfig":
+        # Section 3.21 (owner, 26 Nov): a site always measures something. The mostrador refuses the save in its
+        # own words (api/admin_sites.py); this keeps a file edited by hand with both off from loading.
+        if not self.funciones.merma and not self.funciones.presentacion:
+            raise ValueError("funciones: merma and presentacion are both off (a site needs at least one on)")
+        return self
+
 
 class Config(BaseModel):
     """config/config.yaml: exact keys, absent-when-off, no other keys (extra='forbid').

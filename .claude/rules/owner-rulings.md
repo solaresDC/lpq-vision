@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21.1 (HEAD was 7ca7970, Section 3.20).
+- Last update: Section 3.21.2 (HEAD was d4432e3, Section 3.21.1).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -88,7 +88,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   between a listed stop and start of the server's bot (CLAUDE.md rule 18).
 
 ## The two machines today
-- Laptop: Fase 3 through 3.20.1 (the server runs the same code); one site, demo, whose Telegram chat is the
+- Laptop: Fase 3 through 3.20.1, plus Section 3.21's parts as each one is committed (the server runs 3.20.1's code
+  until 3.21's deploy block); one site, demo, whose Telegram chat is the
   real "LPQ demo-alertas" group (set in 3.8). The menu is at version 1 and holds 4 dishes: tartine_chipotle_club,
   ensalada_queso_cabra and omelette_champinones, plus tartine_aguacate, the retired placeholder, off on
   both machines.

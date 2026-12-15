@@ -244,8 +244,6 @@ def audit(site_cfg: SiteConfig) -> list[str]:
     notes: list[str] = []
     if not cams:
         notes.append("El sitio no tiene cámaras.")
-    if not f.merma and not f.presentacion:
-        notes.append("Las dos funciones están apagadas: el sitio no analiza nada.")
     if f.merma and not any(c.role in ("return", "both") for c in cams.values()):
         notes.append("La merma está prendida pero ninguna cámara ve platos que regresan (rol regreso o ambas).")
     if f.presentacion and not any(c.role in ("outgoing", "both") for c in cams.values()):
@@ -265,7 +263,7 @@ def audit(site_cfg: SiteConfig) -> list[str]:
     elif f.presentacion:
         mide = f"{AUDIT_OK} Mide solo emplatado (la merma está apagada)."
     else:
-        return bad
+        return bad      # not reachable since Section 3.21: a site with both functions off is never saved or loaded
     return [mide if bad else mide + " Cámaras y funciones en orden.", *bad]
 
 
@@ -444,6 +442,7 @@ async def create_site(body: SiteCreateRequest, session: Session = Depends(requir
     cfg = await _config()
     if body.site in cfg.sites:
         raise HTTPException(status_code=409, detail=f"El sitio {body.site} ya existe en config.yaml.")
+    _one_function_or_400(body.funciones)
     digest = await asyncio.to_thread(make_hash, body.manager_password)
     key = secrets.token_urlsafe(DEVICE_KEY_BYTES)
     block = {
@@ -1233,10 +1232,20 @@ async def startup(app: FastAPI) -> None:
 
 # --- functions (own site for a manager) and cameras (admin) ------------------------------------
 
+SIN_FUNCION = "Un sitio necesita al menos una función prendida: merma o emplatado."
+
+
+def _one_function_or_400(funciones: Funciones) -> None:
+    """Section 3.21 (owner, 26 Nov): a site always has merma, emplatado or both on. Refused like a site's last
+    camera: nothing changes and no bitácora row is written (Guardar funciones and Crear restaurante)."""
+    if not funciones.merma and not funciones.presentacion:
+        raise HTTPException(status_code=400, detail=SIN_FUNCION)
+
 @router.post("/api/admin/sites/{site}/funciones")
 async def set_funciones(site: str, body: Funciones, session: Session = Depends(require_mostrador)) -> dict[str, Any]:
     target = write_scope(session, site)
     _site_cfg(await _config(), target)
+    _one_function_or_400(body)
     await _write([cw.set_op(("sites", target, "funciones"), cw.Flow(body.model_dump()))])
     await asyncio.to_thread(log_action, session.user, "site.funciones", {"site": target, **body.model_dump()}, session.uid)
     return await _view_of(target)
