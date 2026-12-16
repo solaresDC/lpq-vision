@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21.6 (HEAD was 4b246f1, Section 3.21.5).
+- Last update: Section 3.21's deploy to lpq-brain (HEAD was dcbba6f, Section 3.21.6).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -88,8 +88,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   between a listed stop and start of the server's bot (CLAUDE.md rule 18).
 
 ## The two machines today
-- Laptop: Fase 3 through 3.20.1, plus Section 3.21's parts as each one is committed (the server runs 3.20.1's code
-  until 3.21's deploy block); one site, demo, whose Telegram chat is the
+- Laptop: Fase 3 through 3.20.1, plus Section 3.21's six parts (3.21.1 to 3.21.6, dcbba6f; the server runs the same
+  commit since 3.21's deploy block); one site, demo, whose Telegram chat is the
   real "LPQ demo-alertas" group (set in 3.8). The menu is at version 1 and holds 4 dishes: tartine_chipotle_club,
   ensalada_queso_cabra and omelette_champinones, plus tartine_aguacate, the retired placeholder, off on
   both machines.
@@ -97,10 +97,13 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   comments). demo's 4 reference photos are hand-placed pairs (light copies at 1600 px; uploads make
   1568), kept as demo's LOCAL photos. The universal (brand) level is empty.
 - Server lpq-brain: Fase 3 since Section 3.18 (04c1f53; 3.18.1's, 3.19.1's, 3.19.2's and 3.20.1's commits by 3.18's
-  road), on the database it had: the 3.5.1 menu data (tartine_chipotle_club, ensalada_queso_cabra and
+  road; then Section 3.21's six parts in one deploy, dcbba6f, with backups/config.before-3.21.yaml and
+  code.before-3.21.tgz, migrations 30 to 32 applied, and the bot's first start writing the capture page's version
+  in the bitácora without telling anyone), on the database it had: the 3.5.1 menu data (tartine_chipotle_club, ensalada_queso_cabra and
   omelette_champinones on; tartine_aguacate off), with the dishes'
   notes and labels copied once by notas_from_menu in 3.18. Its two accounts were born once from its .env (admin and
-  demo); its config.yaml is the one it had, now operator state, and it has no textos.yaml until a bot text is edited.
+  demo); its config.yaml is the one it had, now operator state, and so is its textos.yaml (it has one: 3.21's backup
+  copied it, 16 Dec).
   demo's Telegram chat is LPQ demo-alertas, written in its Destino Telegram by the owner before the ceremony (3.19).
   Neither machine's .env holds a temporal key since 3.19. demo is in mantenimiento since 3.18's switch
   (owner, 21 and 30 Oct: until a phone is its camera; the owner takes it out in Voz del bot). The butler runs there as
