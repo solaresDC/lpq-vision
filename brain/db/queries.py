@@ -119,6 +119,31 @@ CREATE_JOBS_PLATE_INDEX = "CREATE INDEX idx_jobs_plate ON jobs (plate_id)"
 # of the range, not of the whole history.
 CREATE_JOBS_DONE_FINISHED_INDEX = "CREATE INDEX idx_jobs_done_finished ON jobs (finished_at) WHERE status = 'done'"
 
+# Section 3.21 (the capture rule; owner, 9 Nov): Gasto adds up to Anthropic's bill. jobs.usage_intentos = the token
+# counts of a job's attempts that FAILED after the model answered (jobs.usage keeps the finished attempt's, as
+# before); its index keeps the gasto's read of them small. gasto_guardado = the cost that stays as a number when its
+# plate is deleted: per local day, restaurant ('' = none: an erased restaurant, maintenance), model and tipo
+# (sistema, mano, mantenimiento; anything else shows as Desconocido). Never a plate, a photo or an id.
+ADD_JOBS_USAGE_INTENTOS = "ALTER TABLE jobs ADD COLUMN usage_intentos JSONB"
+CREATE_JOBS_USAGE_INTENTOS_INDEX = (
+    "CREATE INDEX idx_jobs_usage_intentos ON jobs (plate_id) WHERE usage_intentos IS NOT NULL"
+)
+CREATE_GASTO_GUARDADO_TABLE = """
+CREATE TABLE gasto_guardado (
+  day   DATE NOT NULL,
+  site  TEXT NOT NULL DEFAULT '',
+  model TEXT NOT NULL DEFAULT '',
+  tipo  TEXT NOT NULL,
+  platos BIGINT NOT NULL DEFAULT 0,
+  calls  BIGINT NOT NULL DEFAULT 0,
+  prompt_tokens BIGINT NOT NULL DEFAULT 0,
+  completion_tokens BIGINT NOT NULL DEFAULT 0,
+  cache_creation_input_tokens BIGINT NOT NULL DEFAULT 0,
+  cache_read_input_tokens BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, site, model, tipo)
+)
+"""
+
 # Section 3.13.2: the camera links. One live link per camera; its code only lets a phone ASK to be that camera (the
 # admin's Aceptar decides). dias NULL and vence_at NULL = permanente.
 CREATE_CAMARA_ENLACES_TABLE = """
@@ -1035,6 +1060,21 @@ UPDATE jobs SET status = 'pending', run_after = now() + %(backoff)s, last_error 
 WHERE id = %(job_id)s
 """
 
+# Section 3.21: an attempt that failed AFTER the model answered still cost money. Its counts are added to the job's
+# usage_intentos (with the model that answered), beside the finished attempt's usage, never over it.
+ADD_ATTEMPT_USAGE = """
+UPDATE jobs SET usage_intentos = jsonb_build_object(
+  'calls', COALESCE((usage_intentos->>'calls')::bigint, 0) + %(calls)s::bigint,
+  'prompt_tokens', COALESCE((usage_intentos->>'prompt_tokens')::bigint, 0) + %(prompt_tokens)s::bigint,
+  'completion_tokens', COALESCE((usage_intentos->>'completion_tokens')::bigint, 0) + %(completion_tokens)s::bigint,
+  'cache_creation_input_tokens',
+    COALESCE((usage_intentos->>'cache_creation_input_tokens')::bigint, 0) + %(cache_creation_input_tokens)s::bigint,
+  'cache_read_input_tokens',
+    COALESCE((usage_intentos->>'cache_read_input_tokens')::bigint, 0) + %(cache_read_input_tokens)s::bigint,
+  'model', %(model)s::text)
+WHERE id = %(job_id)s
+"""
+
 # After the last allowed attempt: the job steps aside with its note; the rail moves on.
 MARK_JOB_FAILED = """
 UPDATE jobs SET status = 'failed', finished_at = now(), last_error = %(last_error)s
@@ -1327,24 +1367,94 @@ DELETE_JOBS_OF_PLATES = "DELETE FROM jobs WHERE plate_id = ANY(%(ids)s)"
 DELETE_PLATES_BY_IDS = "DELETE FROM plates WHERE id = ANY(%(ids)s) AND review_status = 'discarded'"
 
 
-# --------------------------------------------------------------------- spend (Fase 3, SPEC 1.5): gasto de filas vivas
+# --------------------------------------------------------------------- spend (Fase 3, SPEC 1.5; Section 3.21): the gasto
 
-# One site's usage per LOCAL day (tz: the site's timezone name) and model, from `since` (timestamptz).
-SPEND_BY_DAY = """
-SELECT
-  (j.finished_at AT TIME ZONE %(tz)s)::date AS day,
-  p.model,
-  COUNT(*) AS jobs,
-  COALESCE(SUM((j.usage->>'calls')::bigint), 0) AS calls,
-  COALESCE(SUM((j.usage->>'prompt_tokens')::bigint), 0) AS prompt_tokens,
-  COALESCE(SUM((j.usage->>'completion_tokens')::bigint), 0) AS completion_tokens,
-  COALESCE(SUM((j.usage->>'cache_creation_input_tokens')::bigint), 0) AS cache_creation_input_tokens,
-  COALESCE(SUM((j.usage->>'cache_read_input_tokens')::bigint), 0) AS cache_read_input_tokens
-FROM jobs AS j
-JOIN plates AS p ON p.id = j.plate_id
-WHERE j.status = 'done' AND j.usage IS NOT NULL AND p.site = %(site)s AND j.finished_at >= %(since)s
-GROUP BY 1, 2
-ORDER BY 1 DESC, 2
+# What one site's jobs cost, one row per job: the finished job's usage on the LOCAL day it finished (tz: the site's
+# timezone name), and, from Section 3.21, the usage of its attempts that failed after the model answered (on the
+# day the job last moved; platos 0, so a plate is counted once). {done_scope} and {tries_scope} say WHICH jobs.
+_JOB_COST_ROWS = """
+  SELECT (j.finished_at AT TIME ZONE %(tz)s)::date AS day, COALESCE(p.model, '') AS model, 1 AS platos,
+         COALESCE((j.usage->>'calls')::bigint, 0) AS calls,
+         COALESCE((j.usage->>'prompt_tokens')::bigint, 0) AS prompt_tokens,
+         COALESCE((j.usage->>'completion_tokens')::bigint, 0) AS completion_tokens,
+         COALESCE((j.usage->>'cache_creation_input_tokens')::bigint, 0) AS cache_creation_input_tokens,
+         COALESCE((j.usage->>'cache_read_input_tokens')::bigint, 0) AS cache_read_input_tokens
+  FROM jobs AS j JOIN plates AS p ON p.id = j.plate_id
+  WHERE j.status = 'done' AND j.usage IS NOT NULL AND p.site = %(site)s AND {done_scope}
+  UNION ALL
+  SELECT (COALESCE(j.finished_at, j.started_at, j.created_at) AT TIME ZONE %(tz)s)::date,
+         COALESCE(NULLIF(j.usage_intentos->>'model', ''), p.model, ''), 0,
+         COALESCE((j.usage_intentos->>'calls')::bigint, 0),
+         COALESCE((j.usage_intentos->>'prompt_tokens')::bigint, 0),
+         COALESCE((j.usage_intentos->>'completion_tokens')::bigint, 0),
+         COALESCE((j.usage_intentos->>'cache_creation_input_tokens')::bigint, 0),
+         COALESCE((j.usage_intentos->>'cache_read_input_tokens')::bigint, 0)
+  FROM jobs AS j JOIN plates AS p ON p.id = j.plate_id
+  WHERE j.usage_intentos IS NOT NULL AND p.site = %(site)s AND {tries_scope}
+"""
+
+# The plates that EXIST: one site's cost per LOCAL day and model, from `since` (timestamptz).
+SPEND_BY_DAY = (
+    "SELECT day, model, SUM(platos) AS jobs, SUM(calls) AS calls, SUM(prompt_tokens) AS prompt_tokens, "
+    "SUM(completion_tokens) AS completion_tokens, "
+    "SUM(cache_creation_input_tokens) AS cache_creation_input_tokens, "
+    "SUM(cache_read_input_tokens) AS cache_read_input_tokens "
+    "FROM (" + _JOB_COST_ROWS.format(
+        done_scope="j.finished_at >= %(since)s",
+        tries_scope="COALESCE(j.finished_at, j.started_at, j.created_at) >= %(since)s",
+    ) + ") AS t GROUP BY 1, 2 ORDER BY 1 DESC, 2"
+)
+
+# Before plates are deleted (Section 3.21): which sites they are of, and their jobs' cost added to gasto_guardado
+# under a tipo, per local day and model (as_site: the name it is filed under; '' = none). One site per call.
+SITES_OF_PLATES = "SELECT DISTINCT site FROM plates WHERE id = ANY(%(ids)s) ORDER BY site"
+_ADD_TO_KEPT = """
+ON CONFLICT (day, site, model, tipo) DO UPDATE SET
+  platos = gasto_guardado.platos + EXCLUDED.platos,
+  calls = gasto_guardado.calls + EXCLUDED.calls,
+  prompt_tokens = gasto_guardado.prompt_tokens + EXCLUDED.prompt_tokens,
+  completion_tokens = gasto_guardado.completion_tokens + EXCLUDED.completion_tokens,
+  cache_creation_input_tokens = gasto_guardado.cache_creation_input_tokens + EXCLUDED.cache_creation_input_tokens,
+  cache_read_input_tokens = gasto_guardado.cache_read_input_tokens + EXCLUDED.cache_read_input_tokens
+"""
+_KEPT_COLUMNS = (
+    "(day, site, model, tipo, platos, calls, prompt_tokens, completion_tokens, "
+    "cache_creation_input_tokens, cache_read_input_tokens)"
+)
+_KEPT_SUMS = (
+    "SUM(platos), SUM(calls), SUM(prompt_tokens), SUM(completion_tokens), "
+    "SUM(cache_creation_input_tokens), SUM(cache_read_input_tokens)"
+)
+KEEP_COST = (
+    "INSERT INTO gasto_guardado " + _KEPT_COLUMNS
+    + " SELECT day, %(as_site)s::text, model, %(tipo)s::text, " + _KEPT_SUMS
+    + " FROM (" + _JOB_COST_ROWS.format(
+        done_scope="j.plate_id = ANY(%(ids)s)", tries_scope="j.plate_id = ANY(%(ids)s)",
+    ) + ") AS t GROUP BY day, model" + _ADD_TO_KEPT
+)
+
+# An erased restaurant's kept numbers lose its name: they stay in the total, under no restaurant.
+UNNAME_COST_OF_SITE = (
+    "WITH gone AS (DELETE FROM gasto_guardado WHERE site = %(site)s RETURNING *) "
+    "INSERT INTO gasto_guardado " + _KEPT_COLUMNS
+    + " SELECT day, %(as_site)s::text, model, tipo, " + _KEPT_SUMS
+    + " FROM gone GROUP BY day, model, tipo" + _ADD_TO_KEPT
+)
+
+# Counts written straight (a program that calls the model outside the queue on the server: the bake-off).
+ADD_COST = (
+    "INSERT INTO gasto_guardado " + _KEPT_COLUMNS
+    + " VALUES (%(day)s, %(site)s, %(model)s, %(tipo)s, %(platos)s, %(calls)s, %(prompt_tokens)s, "
+    "%(completion_tokens)s, %(cache_creation_input_tokens)s, %(cache_read_input_tokens)s)" + _ADD_TO_KEPT
+)
+
+# The kept numbers from a day on (site NULL = every restaurant's and the unnamed ones).
+GASTO_GUARDADO_SINCE = """
+SELECT day, site, model, tipo, platos, calls, prompt_tokens, completion_tokens,
+       cache_creation_input_tokens, cache_read_input_tokens
+FROM gasto_guardado
+WHERE day >= %(since)s AND (%(site)s::text IS NULL OR site = %(site)s)
+ORDER BY day DESC, site, model, tipo
 """
 
 # Leer ficha's spend (Section 3.14): its tokens live in the menu.ficha bitácora rows (a call that never
@@ -1367,7 +1477,8 @@ ORDER BY 1 DESC, 2
 # A price may be entered for a keyed model, an already priced one, or one a plate or a ficha reading used.
 MODEL_USED = """
 SELECT EXISTS (SELECT 1 FROM plates WHERE model = %(model)s)
-    OR EXISTS (SELECT 1 FROM admin_log WHERE action = 'menu.ficha' AND detail->>'modelo' = %(model)s) AS used
+    OR EXISTS (SELECT 1 FROM admin_log WHERE action = 'menu.ficha' AND detail->>'modelo' = %(model)s)
+    OR EXISTS (SELECT 1 FROM gasto_guardado WHERE model = %(model)s) AS used
 """
 
 

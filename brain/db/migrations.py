@@ -50,6 +50,10 @@ Fase 3 (table steps are gated on to_regclass, column steps on information_schema
     and photos file of a deactivated restaurant last left whole (Section 3.19.2); a switch on or off clears both.
 28. sites.eliminado_at TIMESTAMPTZ: when Eliminar started the restaurant's wait (NULL = not in one; Section 3.19.2).
 29. sites.eliminado_cuentas JSONB: the accounts that Eliminar closed, with the state each had, for Restaurar.
+30. jobs.usage_intentos JSONB: the token counts of a job's attempts that failed after the model answered (Section
+    3.21: Gasto adds up to the bill), and 31. idx_jobs_usage_intentos, so the gasto reads only the jobs that have one.
+32. gasto_guardado: the cost that stays as a number when its plate is deleted (per local day, restaurant, model
+    and tipo), and the maintenance calls made on the server; never a plate.
 
 Nothing here ever ALTERs or DROPs what exists: every step CREATEs a missing table or index or ADDs a missing column.
 """
@@ -180,6 +184,11 @@ MIGRATIONS: tuple[ColumnMigration | TableMigration | IndexMigration, ...] = (
     ColumnMigration(
         name="sites.eliminado_cuentas", table="sites", column="eliminado_cuentas", statement=q.ADD_SITES_ELIMINADO_CUENTAS,
     ),
+    ColumnMigration(name="jobs.usage_intentos", table="jobs", column="usage_intentos", statement=q.ADD_JOBS_USAGE_INTENTOS),
+    IndexMigration(
+        name="jobs.usage_intentos index", index="idx_jobs_usage_intentos", statement=q.CREATE_JOBS_USAGE_INTENTOS_INDEX,
+    ),
+    TableMigration(name="gasto_guardado", table="gasto_guardado", statement=q.CREATE_GASTO_GUARDADO_TABLE),
 )
 
 

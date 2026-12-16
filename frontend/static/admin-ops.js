@@ -8,7 +8,10 @@
 // Papelera: the plates discarded in Review wait here papelera_dias days (a Perillas knob) and then the worker deletes
 // them for good. Restaurar sends them back to Review's Pendientes with their corrections; Eliminar ya deletes them now,
 // behind the double confirm. A photo opens in the viewer inside the page.
-// Gasto (the admin's): gasto de filas vivas, tokens per site, local day and model, and the Leer ficha readings in the
+// Gasto (the admin's; from Section 3.21 it adds up to the provider's bill: Producción with the plates that exist, the
+// ones the system deleted, the ones deleted by hand and Leer ficha; Mantenimiento; Desconocido; Total a Anthropic.
+// The row per restaurant left the summary: one restaurant by the header's selector, and «Por día»). Before it was the
+// gasto de filas vivas: tokens per site, local day and model, and the Leer ficha readings in the
 // Global view; money only where a price was entered (copied by a human from the provider's own page), "sin precio"
 // otherwise. No cache number anywhere (owner, 8 Oct). It loads after the other cards, so the Cola never waits for it.
 // A price row being typed keeps its text, its focus and its caret while any other row saves or the range changes.
@@ -773,6 +776,27 @@ function moneyOf(data, view) {
   return rate ? { code: view.moneda, rate: rate.valor, fecha: rate.fecha } : { code: "USD", rate: 1, fecha: null };
 }
 
+// Section 3.21 (owner, 9 Nov; his yes to these words, 1 Dec): the Gasto's lines, by the key the server gives them.
+const LINEA = {
+  existen: "Platos que existen", sistema: "Platos borrados por el sistema", mano: "Platos borrados a mano",
+  ficha: "Leer ficha (Menú)", mantenimiento: "Mantenimiento", desconocido: "Desconocido",
+};
+const LINEAS_PRODUCCION = ["existen", "sistema", "mano", "ficha"];
+
+// How many, in the line's own unit: readings, calls or plates.
+function cuantos(tipo, row) {
+  if (tipo === "ficha") return plural(row.lecturas, "lectura", "lecturas");
+  if (tipo === "mantenimiento" || tipo === "desconocido") return plural(row.llamadas, "llamada", "llamadas");
+  return plural(row.platos, "plato", "platos");
+}
+
+// «De dónde» of a day's row: the restaurant for a plate that exists; the line's name for the rest (with the
+// restaurant first when it still has one).
+function deDonde(f) {
+  if (f.tipo === "existen") return f.site;
+  return (f.site ? f.site + " · " : "") + LINEA[f.tipo];
+}
+
 function gastoBody(data, view, load, act, repaint) {
   const money = moneyOf(data, view);
   const range = el("select", { "aria-label": "Rango", style: "width: auto;" },
@@ -795,10 +819,11 @@ function gastoBody(data, view, load, act, repaint) {
   });
   const out = [
     el("p", { class: "muted", text:
-      "Gasto de filas vivas: lo que gastaron los platos que siguen en la base"
-      + (data.site ? "" : " y las lecturas de fichas del Menú")
-      + ". No cuenta intentos fallidos, pruebas de comparación de modelos ni platos ya borrados de la papelera: la cuenta"
-      + " exacta es la consola del proveedor. Cada sitio cuenta sus días con su propia hora." }),
+      "Producción: lo que generan los restaurantes, también los platos ya borrados (por el sistema o a mano), para que"
+      + " el total se compare con la factura de Anthropic. Mantenimiento: pruebas que corren en el servidor y cuestan."
+      + " Desconocido: una llamada registrada que el sistema no sabe de dónde viene. El sistema solo cuenta las llamadas"
+      + " que hace él mismo: una llamada hecha fuera de él (la laptop u otro programa con la misma llave) solo aparece"
+      + " en la factura de Anthropic. Cada sitio cuenta sus días con su propia hora." }),
     el("div", { class: "kit-edit" }, range, el("span", { class: "ops-pair" }, el("span", { class: "muted", text: "Moneda" }), currency)),
     el("p", { class: "muted", text: COBRO_USD }),
   ];
@@ -807,15 +832,21 @@ function gastoBody(data, view, load, act, repaint) {
       + fmtPrice(money.rate) + " " + money.code + ", guardado el " + dmy(money.fecha) + ". Los precios siguen en USD, como los da el proveedor." }));
   }
 
-  const sumRow = (label, s, count) => el("tr", {},
-    el("td", { text: label }),
+  const sumRow = (label, s, count, indent) => el("tr", {},
+    el("td", { text: label, style: indent ? "padding-left: 24px;" : null }),
     el("td", { class: "num", text: count }),
     el("td", { class: "num", text: fmtInt(s.entrada) }),
     el("td", { class: "num", text: fmtInt(s.salida) }),
     el("td", { class: "num", text: fmtMoney(s.usd, s.sin_precio, money) }));
-  const sums = data.sitios.map((s) => sumRow(s.site, s, plural(s.platos, "plato", "platos")));
-  if (data.fichas) sums.push(sumRow("Leer ficha (Menú)", data.fichas, plural(data.fichas.lecturas, "lectura", "lecturas")));
-  const totalRow = sumRow("Total", data.total, "");
+  // Section 3.21: Producción and its lines, then Mantenimiento and Desconocido, then the total (with one restaurant
+  // chosen: its plates' three lines and their total).
+  const produccion = sumRow("Producción", data.produccion, "");
+  produccion.style.fontWeight = "600";
+  const sums = [produccion];
+  data.resumen.forEach((line) => {
+    sums.push(sumRow(LINEA[line.clave], line, cuantos(line.clave, line), LINEAS_PRODUCCION.includes(line.clave)));
+  });
+  const totalRow = sumRow(data.site ? "Total" : "Total a Anthropic", data.total, "");
   totalRow.style.fontWeight = "700";
   sums.push(totalRow);
   out.push(table(["", { num: "Cuántos" }, { num: "Tokens que entraron" }, { num: "Tokens que salieron" }, { num: "Gasto" }], sums));
@@ -826,9 +857,9 @@ function gastoBody(data, view, load, act, repaint) {
   } else {
     out.push(table(["Día", "De dónde", "Modelo", { num: "Cuántos" }, { num: "Entraron" }, { num: "Salieron" }, { num: "Gasto" }], data.filas.map((f) => el("tr", {},
       el("td", { text: fmtDay(f.dia) }),
-      el("td", { text: f.site || "Leer ficha (Menú)" }),
+      el("td", { text: deDonde(f) }),
       el("td", {}, el("code", { text: f.modelo || "?" })),
-      el("td", { class: "num", text: f.site ? plural(f.platos, "plato", "platos") : plural(f.lecturas, "lectura", "lecturas") }),
+      el("td", { class: "num", text: cuantos(f.tipo, f) }),
       el("td", { class: "num", text: fmtInt(f.entrada) }),
       el("td", { class: "num", text: fmtInt(f.salida) }),
       el("td", { class: "num", text: fmtMoney(f.usd, f.usd === null ? 1 : 0, money) })))));

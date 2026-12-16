@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21.4 (HEAD was 0fbbede, Section 3.21.3).
+- Last update: Section 3.21.5 (HEAD was 1794696, Section 3.21.4).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -193,7 +193,17 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   Every road that deletes a plate keeps its cost as a number, never the plate; a failed attempt's tokens are kept when
   the model answered. Known limits: the system counts only the calls it makes itself (the 3.20 ruling); a call that
   timed out returns no token count; jobs that ran before usage was recorded hold none, so the total can match the bill
-  only from then on. No cache number anywhere (the Cache ruling stays).
+  only from then on. No cache number anywhere (the Cache ruling stays). As built (3.21.5): the kept numbers live in
+  the table gasto_guardado (local day, restaurant, model, tipo: sistema, mano, mantenimiento; any other tipo shows as
+  Desconocido), written by brain/db/gasto.py's keep_cost BEFORE the jobs are deleted, in the same transaction: the
+  papelera's purge (sistema), Eliminar ya and the end of a restaurant's wait (mano). An erased restaurant's numbers
+  keep no name (they stay in the total; a new restaurant with that name starts clean). A failed attempt's counts go
+  to jobs.usage_intentos, beside jobs.usage. With one restaurant chosen the card shows its plates' three lines and
+  «Total»; Leer ficha, Mantenimiento, Desconocido and «Total a Anthropic» are the Global view's. A plate deleted
+  before 3.21's deploy left no number. For 3.22 and 3.23: the plate check's vanish calls keep_cost (sistema); the
+  bake-off on the server calls add_cost (mantenimiento); a section's check that deletes its own test plates calls
+  keep_cost (mantenimiento); «Reanalizar» must add the old analysis's usage to usage_intentos before the new one
+  replaces it.
 - The alerts, the smoke-alarm rule (owner, 7 Nov; 3.21): a problem that was fixed and comes back is a new problem and
   rings again after its own timer (camara_tapada, lente_sucio, analista_callado and cola_en_pausa; telefono_pide once
   its request was answered or the phone was taken out). A problem that stays reminds every

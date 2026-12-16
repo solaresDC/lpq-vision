@@ -42,6 +42,7 @@ from pydantic import ValidationError
 
 from brain.adapter import llm, raw_log
 from brain.capture.backends import PHOTO_ROOT, unlink_plate_photo
+from brain.db import gasto
 from brain.db import queries as q
 from brain.validator import repair
 from brain.validator.models import (
@@ -140,12 +141,19 @@ class PresentationAnalysis:
     usage: dict[str, int]
 
 
+# Section 3.21 (Gasto adds up to the bill): the calls of the attempt in hand that ANSWERED (a worker process
+# handles one job at a time). When the attempt then fails, their token counts are kept (keep_attempt_usage).
+_SPENT: list[llm.LLMResult] = []
+
+
 def _call(cfg: Config, messages: list[dict[str, Any]], provider: str | None) -> llm.LLMResult:
     """ONE model call with this pass's machine block (max_tokens, timeout)."""
-    return llm.complete(
+    result = llm.complete(
         cfg.active_model, messages, provider,
         max_tokens=cfg.machine.max_tokens, timeout_s=cfg.machine.llm_timeout_s,
     )
+    _SPENT.append(result)
+    return result
 
 
 # --- the four steps of a loop pass ----------------------------------------------------
@@ -383,14 +391,32 @@ def fail_attempt(job: dict[str, Any], exc: Exception, max_attempts: int = MAX_AT
             )
 
 
+def keep_attempt_usage(job_id: int) -> None:
+    """Section 3.21: a failed attempt whose model call(s) answered still cost money: its token counts are added to
+    the job's usage_intentos, so Gasto can add up to the bill. A call that timed out returns no count (a known
+    limit). Never raises: the queue matters more than this number."""
+    if not _SPENT:
+        return
+    spent = usage_of(_SPENT)
+    try:
+        with q.connect() as conn:
+            conn.execute(q.ADD_ATTEMPT_USAGE, {
+                "job_id": job_id, "model": _SPENT[0].model, **{key: spent[key] for key in gasto.COUNTERS},
+            })
+    except Exception as exc:
+        log.warning("job=%d: the failed attempt's token counts were not kept (%s)", job_id, type(exc).__name__)
+
+
 def process(job: dict[str, Any], cfg: Config) -> None:
     job_id, plate_id, kind = int(job["id"]), int(job["plate_id"]), str(job["kind"])
     max_attempts = cfg.machine.max_attempts
     log.info("claimed job=%d plate=%d kind=%s attempt=%d/%d", job_id, plate_id, kind, job["attempts"], max_attempts)
+    _SPENT.clear()
     try:
         if kind == JOB_KIND_ANALYZE:
             analysis = analyze(plate_id, cfg)
             write_done(job_id, plate_id, analysis)
+            _SPENT.clear()                      # written with the job: nothing of this attempt is left to keep
             answer = analysis.answer
             log.info(
                 "done job=%d plate=%d dish=%s confidence=%s leftovers=%s validator=%s calls=%d "
@@ -402,6 +428,7 @@ def process(job: dict[str, Any], cfg: Config) -> None:
         elif kind == JOB_KIND_PRESENTATION:
             presentation = analyze_presentation(plate_id, cfg)
             write_presentation_done(job_id, plate_id, presentation)
+            _SPENT.clear()
             grade = presentation.answer
             log.info(
                 "done presentation job=%d plate=%d dish=%s score=%d pass=%s issues=%s flags=%s "
@@ -414,6 +441,7 @@ def process(job: dict[str, Any], cfg: Config) -> None:
             raise ValueError(f"unsupported job kind {kind!r}")
     except Exception as exc:  # any failure of the attempt: the rail decides, the worker moves on
         fail_attempt(job, exc, max_attempts)
+        keep_attempt_usage(job_id)
 
 
 # --- the hourly sweep (Fase 3) --------------------------------------------------------
@@ -430,6 +458,7 @@ def purge_papelera(cfg: Config) -> int:
             if not rows:
                 break
             ids = [int(r["id"]) for r in rows]
+            gasto.keep_cost(conn, cfg, ids, gasto.TIPO_SISTEMA)   # Section 3.21: the cost stays as a number
             conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": ids})
             conn.execute(q.DELETE_PLATES_BY_IDS, {"ids": ids})
             conn.execute(

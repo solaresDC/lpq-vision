@@ -7,8 +7,10 @@ POST /api/admin/cola/reintentar          the failed plates back to the queue, at
 GET  /api/admin/papelera?site=&page=     the discarded plates, newest first, each with the day it leaves for good
 POST /api/admin/papelera/restaurar       back to Review's Pendientes, their corrections kept
 POST /api/admin/papelera/eliminar        eliminar ya: step 1 of the double confirm (the diff names every plate)
-GET  /api/admin/gasto?site=&dias=        gasto de filas vivas (admin): tokens per site, local day and model, and the Leer
-                                         ficha readings; money only where a human entered a price ("sin precio" otherwise)
+GET  /api/admin/gasto?site=&dias=        the gasto (admin): tokens per site, local day and model, and the Leer ficha
+                                         readings; from Section 3.21 also the kept cost of deleted plates and of
+                                         maintenance, in its own lines (resumen); money only where a human entered a
+                                         price ("sin precio" otherwise)
 POST /api/admin/gasto/precio             one model's price per million tokens, copied from the provider's page (admin)
 POST /api/admin/gasto/precio/quitar      back to "sin precio" (admin)
 POST /api/admin/gasto/tipo_cambio        one currency's exchange rate, typed by a human (admin; Section 3.17.1)
@@ -21,8 +23,9 @@ together under the writer's lock, and a failed row puts the file back. A manager
 (its queue's retry, its papelera); the brake, the gasto and the prices are the admin's. The worker reads queue_paused
 on every pass and papelera_dias (a Perillas knob) on its hourly purge: nothing here talks to it. The gasto shows only what was spent: tokens that went in (the photo, the menu and the
 instructions, however the provider billed them) and tokens that came out, and money where a price exists; no cache
-number anywhere (owner, 8 Oct). It is the gasto of LIVE rows: a purged plate leaves with its jobs, and failed attempts or
-bake-off calls never land here (the provider's console is the exact ledger). A plate discarded while its analysis still
+number anywhere (owner, 8 Oct). From Section 3.21 it adds up to the provider's bill: a deleted plate's cost stays as a
+number (brain/db/gasto.py, the table gasto_guardado), and so do a failed attempt's tokens when the model answered
+(jobs.usage_intentos); only a call made outside this system never lands here. A plate discarded while its analysis still
 waits in the queue is analyzed anyway (the claim is the queue's verbatim one): Esperando counts it until then.
 Section 3.17.1: the gasto can also show its money in pesos (MXN) or Canadian dollars (CAD), converted on the page with
 the exchange rate a human typed (tipos_cambio, with the day it was typed); the prices stay in USD per million tokens,
@@ -49,6 +52,7 @@ from api import config_writer as cw
 from api.admin import config_action, propose, require_admin, require_mostrador, write_scope
 from api.auth import Session, scoped_site
 from brain.capture.backends import unlink_plate_photo
+from brain.db import gasto as kept
 from brain.db import queries as q
 from brain.validator import knobs
 from brain.validator.models import (
@@ -309,6 +313,7 @@ async def eliminar(body: IdsRequest, session: Session = Depends(require_mostrado
             locked = conn.execute(q.PAPELERA_LOCK_FOR_DELETE, {"ids": chosen, "site": scope}).fetchall()
             gone = sorted(int(r["id"]) for r in locked)
             if gone:
+                kept.keep_cost(conn, cfg, gone, kept.TIPO_MANO)   # Section 3.21: the cost stays as a number
                 conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": gone})
                 conn.execute(q.DELETE_PLATES_BY_IDS, {"ids": gone})
                 _bitacora(conn, session, "papelera.elimina_ya", {"plates": gone, "site": scope})
@@ -340,6 +345,25 @@ async def eliminar(body: IdsRequest, session: Session = Depends(require_mostrado
 
 
 # --- the gasto ------------------------------------------------------------------------------
+
+# Section 3.21 (owner, 9 Nov): the gasto's lines. Producción = what the restaurants generate (the plates that exist,
+# the plates the system deleted, the plates a person deleted, Leer ficha); Mantenimiento = tests that ran on the
+# server and cost; Desconocido = a kept number whose tipo the system does not know. A row of `filas` says its line
+# in "tipo"; `resumen` has one entry per line, `produccion` the first four together, `total` everything.
+LINEA_EXISTEN, LINEA_FICHA, LINEA_DESCONOCIDO = "existen", "ficha", "desconocido"
+LINEAS = (LINEA_EXISTEN, kept.TIPO_SISTEMA, kept.TIPO_MANO, LINEA_FICHA, kept.TIPO_MANTENIMIENTO, LINEA_DESCONOCIDO)
+LINEAS_PRODUCCION = LINEAS[:4]
+LINEAS_DE_SITIO = LINEAS[:3]            # with one restaurant chosen: its plates' three lines
+LINEA_CUENTA = {LINEA_FICHA: "lecturas", kept.TIPO_MANTENIMIENTO: "llamadas", LINEA_DESCONOCIDO: "llamadas"}
+
+
+def _sums(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Tokens and money of some of the gasto's rows together (no count: their units differ)."""
+    priced = [r["usd"] for r in rows if r["usd"] is not None]
+    return {
+        "entrada": sum(r["entrada"] for r in rows), "salida": sum(r["salida"] for r in rows),
+        "usd": round(sum(priced), 6) if priced else None, "sin_precio": len(rows) - len(priced),
+    }
 
 def _local_start(now: datetime, tz: str, dias: int) -> datetime:
     """The first instant of the range: midnight of the local day `dias - 1` days before today, in `tz`."""
@@ -411,7 +435,7 @@ async def gasto(site: str | None = None, dias: int = GASTO_DIAS_DEFAULT, session
                     {
                         "dia": r["day"], "site": name, "modelo": r["model"], "platos": int(r["jobs"]),
                         "llamadas": int(r["calls"]), "entrada": _tokens_in(r), "salida": int(r["completion_tokens"]),
-                        "usd": _usd(r, cfg.prices.get(r["model"])),
+                        "usd": _usd(r, cfg.prices.get(r["model"])), "tipo": LINEA_EXISTEN,
                     }
                     for r in rows
                 ]
@@ -426,14 +450,35 @@ async def gasto(site: str | None = None, dias: int = GASTO_DIAS_DEFAULT, session
                     {
                         "dia": r["day"], "site": None, "modelo": r["model"], "lecturas": int(r["lecturas"]),
                         "entrada": _tokens_in(r), "salida": int(r["completion_tokens"]),
-                        "usd": _usd(r, cfg.prices.get(r["model"] or "")),
+                        "usd": _usd(r, cfg.prices.get(r["model"] or "")), "tipo": LINEA_FICHA,
                     }
                     for r in rows
                 ]
                 filas += mine
                 fichas = {"zona": cfg.timezone, **_summary(mine, "lecturas")}
-        filas.sort(key=lambda f: (f["site"] is None, f["site"] or "", f["modelo"] or ""))   # sites by name, fichas last
+            # Section 3.21: the kept numbers (deleted plates, maintenance). Each restaurant's range starts on its own
+            # local day; the unnamed ones (an erased restaurant, maintenance) on the brand's.
+            brand_first = _local_start(now, cfg.timezone, dias).date()
+            first = {name: _local_start(now, knobs.timezone_of(cfg, name), dias).date() for name in names}
+            since = min([brand_first, *first.values()])
+            for r in conn.execute(q.GASTO_GUARDADO_SINCE, {"since": since, "site": scope}).fetchall():
+                tipo = r["tipo"] if r["tipo"] in kept.TIPOS else LINEA_DESCONOCIDO
+                if r["day"] < first.get(r["site"], brand_first) or (scope is not None and tipo not in LINEAS_DE_SITIO):
+                    continue
+                filas.append({
+                    "dia": r["day"], "site": r["site"] or None, "modelo": r["model"], "platos": int(r["platos"]),
+                    "llamadas": int(r["calls"]), "entrada": _tokens_in(r), "salida": int(r["completion_tokens"]),
+                    "usd": _usd(r, cfg.prices.get(r["model"])), "tipo": tipo,
+                })
+        # the plates that exist first (sites by name), then each other line in the card's order; newest day first
+        filas.sort(key=lambda f: (LINEAS.index(f["tipo"]), f["site"] or "", f["modelo"] or ""))
         filas.sort(key=lambda f: f["dia"], reverse=True)                                    # newest day first (stable)
+        lineas = LINEAS_DE_SITIO if scope else LINEAS
+        resumen = [
+            {"clave": clave, **_summary([f for f in filas if f["tipo"] == clave], LINEA_CUENTA.get(clave, "platos"))}
+            for clave in lineas
+        ]
+        produccion = _sums([f for f in filas if f["tipo"] in LINEAS_PRODUCCION])
         total = {
             "entrada": sum(f["entrada"] for f in filas),
             "salida": sum(f["salida"] for f in filas),
@@ -443,6 +488,7 @@ async def gasto(site: str | None = None, dias: int = GASTO_DIAS_DEFAULT, session
         return {
             "site": scope, "dias": dias, "dias_opciones": list(GASTO_DIAS),
             "sitios": sitios, "fichas": fichas, "filas": filas, "total": total,
+            "resumen": resumen, "produccion": produccion,
             "precios": {model: price.model_dump() for model, price in sorted(cfg.prices.items())},
             "modelos": sorted({f["modelo"] for f in filas if f["modelo"]} | {c.model for c in keyed_contenders()} | set(cfg.prices)),
             "ayuda_precios": _help("prices"),

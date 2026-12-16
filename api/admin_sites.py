@@ -99,6 +99,7 @@ from api import config_writer as cw
 from api import routes as lane
 from api.admin import log_action, propose, require_admin, require_mostrador, write_scope
 from api.auth import ROLE_MACHINE, Session, drop_sessions_of, forget_fuera, make_hash, note_fuera
+from brain.db import gasto as kept
 from brain.db import queries as q
 from brain.db.init import DEVICE_KEY_BYTES
 from brain.validator import knobs
@@ -563,6 +564,7 @@ def _delete_rows(conn: psycopg.Connection, site: str, cameras: list[str], accoun
         else:
             conn.execute(q.DELETE_TELEFONO, {"id": phone["id"]})
         notes.append((phone["pase"], gone))
+    kept.forget_site(conn, site)       # Section 3.21: its kept cost stays in the Gasto's total, under no restaurant
     enlaces = conn.execute(q.DELETE_SITE_ENLACES, {"site": site}).rowcount
     horarios = conn.execute(q.DELETE_SITE_HORARIOS, {"site": site}).rowcount
     photo_rows = conn.execute(q.DELETE_SITE_PHOTOS, {"site": site}).fetchall()
@@ -1126,6 +1128,8 @@ async def _erase_site(site: str) -> dict[str, Any]:
             rows = conn.execute(q.LOCK_SITE_PLATES_BATCH, {"site": site, "limit": SITE_ERASE_BATCH}).fetchall()
             ids = [int(r["id"]) for r in rows]
             if ids:
+                # Section 3.21: the cost stays as a number (deleted by hand), under no restaurant
+                kept.keep_cost(conn, load_config(), ids, kept.TIPO_MANO, unnamed=True)
                 conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": ids})
                 conn.execute(q.DELETE_SITE_PLATES_BY_IDS, {"ids": ids, "site": site})
             return rows
