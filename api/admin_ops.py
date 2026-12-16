@@ -457,7 +457,7 @@ async def gasto(site: str | None = None, dias: int = GASTO_DIAS_DEFAULT, session
                 filas += mine
                 fichas = {"zona": cfg.timezone, **_summary(mine, "lecturas")}
             # Section 3.21: the kept numbers (deleted plates, maintenance). Each restaurant's range starts on its own
-            # local day; the unnamed ones (an erased restaurant, maintenance) on the brand's.
+            # local day; an erased restaurant's and the unnamed ones (maintenance) on the brand's.
             brand_first = _local_start(now, cfg.timezone, dias).date()
             first = {name: _local_start(now, knobs.timezone_of(cfg, name), dias).date() for name in names}
             since = min([brand_first, *first.values()])

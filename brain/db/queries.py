@@ -122,7 +122,7 @@ CREATE_JOBS_DONE_FINISHED_INDEX = "CREATE INDEX idx_jobs_done_finished ON jobs (
 # Section 3.21 (the capture rule; owner, 9 Nov): Gasto adds up to Anthropic's bill. jobs.usage_intentos = the token
 # counts of a job's attempts that FAILED after the model answered (jobs.usage keeps the finished attempt's, as
 # before); its index keeps the gasto's read of them small. gasto_guardado = the cost that stays as a number when its
-# plate is deleted: per local day, restaurant ('' = none: an erased restaurant, maintenance), model and tipo
+# plate is deleted: per local day, restaurant ('' = none: maintenance; "name (eliminado)" = one that was erased), model and tipo
 # (sistema, mano, mantenimiento; anything else shows as Desconocido). Never a plate, a photo or an id.
 ADD_JOBS_USAGE_INTENTOS = "ALTER TABLE jobs ADD COLUMN usage_intentos JSONB"
 CREATE_JOBS_USAGE_INTENTOS_INDEX = (
@@ -1406,7 +1406,7 @@ SPEND_BY_DAY = (
 )
 
 # Before plates are deleted (Section 3.21): which sites they are of, and their jobs' cost added to gasto_guardado
-# under a tipo, per local day and model (as_site: the name it is filed under; '' = none). One site per call.
+# under a tipo, per local day and model (as_site: the name it is filed under). One site per call.
 SITES_OF_PLATES = "SELECT DISTINCT site FROM plates WHERE id = ANY(%(ids)s) ORDER BY site"
 _ADD_TO_KEPT = """
 ON CONFLICT (day, site, model, tipo) DO UPDATE SET
@@ -1433,7 +1433,7 @@ KEEP_COST = (
     ) + ") AS t GROUP BY day, model" + _ADD_TO_KEPT
 )
 
-# An erased restaurant's kept numbers lose its name: they stay in the total, under no restaurant.
+# An erased restaurant's kept numbers move to its marked name (as_site): they stay in the total.
 UNNAME_COST_OF_SITE = (
     "WITH gone AS (DELETE FROM gasto_guardado WHERE site = %(site)s RETURNING *) "
     "INSERT INTO gasto_guardado " + _KEPT_COLUMNS
@@ -1448,7 +1448,7 @@ ADD_COST = (
     "%(completion_tokens)s, %(cache_creation_input_tokens)s, %(cache_read_input_tokens)s)" + _ADD_TO_KEPT
 )
 
-# The kept numbers from a day on (site NULL = every restaurant's and the unnamed ones).
+# The kept numbers from a day on (site NULL = every restaurant's, the erased ones' and the unnamed ones).
 GASTO_GUARDADO_SINCE = """
 SELECT day, site, model, tipo, platos, calls, prompt_tokens, completion_tokens,
        cache_creation_input_tokens, cache_read_input_tokens

@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21.5 (HEAD was 1794696, Section 3.21.4).
+- Last update: Section 3.21.6 (HEAD was 4b246f1, Section 3.21.5).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -197,7 +197,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   the table gasto_guardado (local day, restaurant, model, tipo: sistema, mano, mantenimiento; any other tipo shows as
   Desconocido), written by brain/db/gasto.py's keep_cost BEFORE the jobs are deleted, in the same transaction: the
   papelera's purge (sistema), Eliminar ya and the end of a restaurant's wait (mano). An erased restaurant's numbers
-  keep no name (they stay in the total; a new restaurant with that name starts clean). A failed attempt's counts go
+  stay in the Global total under its name with a mark, "roma (eliminado)" (owner, 15 Dec, replacing 3.21.5's "no
+  name"); a new restaurant with that name starts clean (3.21.6). A failed attempt's counts go
   to jobs.usage_intentos, beside jobs.usage. With one restaurant chosen the card shows its plates' three lines and
   «Total»; Leer ficha, Mantenimiento, Desconocido and «Total a Anthropic» are the Global view's. A plate deleted
   before 3.21's deploy left no number. For 3.22 and 3.23: the plate check's vanish calls keep_cost (sistema); the
