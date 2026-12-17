@@ -7,7 +7,8 @@ per-site menu reference to Claude (Sonnet 5); the validated result (dish, % left
 confidence) lands as one row per plate in Postgres. Outgoing plates get an express presentation
 grade against their own reference photo.
 Fases 1 and 2 are LIVE on this laptop and on lpq-brain; Fase 3's code reached lpq-brain in Section 3.18 (main 04c1f53),
-then 3.18.1's, 3.19.1's, 3.19.2's and 3.20.1's commits by the same road (the ledger's 3.18).
+then 3.18.1's, 3.19.1's, 3.19.2's and 3.20.1's commits, then Section 3.21's six parts (dcbba6f, 16 Dec 2026), all by
+the same road (the ledger's 3.18).
 Current phase (Fase 3, El Producto, the Build Plan's Etapa F): the ADMIN module. Daily operation
 becomes a page, never an SSH session: two floors (/admin mostrador, /maquinas machine room), the
 knob registry + the one config writer + the knob cascade, the per-site gafete, horario + vigilantes
@@ -28,7 +29,7 @@ waits for it (the ledger's open promise).
 | LLM adapter | LiteLLM, LIBRARY mode, PINNED | model from config (claude-sonnet-5); max_tokens and llm_timeout_s from the machine block; model `cascade` stays "off"; prompt caching on |
 | DB + queue | Postgres 16.15; queue = `jobs` table, FOR UPDATE SKIP LOCKED | NO Redis/broker, ever; ALL SQL in brain/db/queries.py; schema.sql sealed forever; evolution ONLY via migrations.py (existence-gated ADDs of columns, tables and indexes, every boot) |
 | Pixels | opencv-python-headless + numpy (pinned) | sharpness, luma, resize; imported ONLY under api/ (routes.py and the admin families), never under brain/ |
-| Bot | python-telegram-bot 22.8, PINNED | /id /cola /foto /extender and the one-day hours (/hoy /manana /abrir /cerrar), alert families + vigilantes; writes ONLY an hour change: its horario_extensiones row and its bitácora row, in one transaction; ONE poller per token |
+| Bot | python-telegram-bot 22.8, PINNED | /id /cola /foto /extender and the one-day hours (/hoy /manana /abrir /cerrar), alert families + vigilantes; writes ONLY two things: an hour change (its horario_extensiones row and its bitácora row, in one transaction) and, once at its start, the bitácora row of a new capture-page version (action captura.version, Section 3.21.4); ONE poller per token |
 | Frontend | static HTML + vanilla ES modules, deletable | seven pages served as files; admin.js shell + admin-knobs/voice/sites/menu/ops.js + admin-kit.js; maquinas.js; live views by polling; SSE ONLY for the log viewer; no websockets, no template engine, no build step |
 | Butler | stdlib Python + systemd on the HOST | deaf to every network: unix-socket mailbox /run/lpq-butler/butler.sock mounted ONLY into fastapi; three verbs (reboot, scale worker 1..4, restart fastapi/worker/bot); never a service on the laptop |
 | Deploy | Docker Compose, TWO files | compose.mac.yaml runs on laptop and VPS; compose.universal.yaml carries the future ollama block; bare `docker compose up` MUST fail |

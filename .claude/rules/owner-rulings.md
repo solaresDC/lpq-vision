@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.21's deploy to lpq-brain (HEAD was dcbba6f, Section 3.21.6).
+- Last update: Section 3.22.1 (HEAD was 27eb702, Section 3.21's deploy).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -131,7 +131,9 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 - At least one function (3.21): a site always has merma, emplatado or both on (owner, 26 Nov). «Guardar funciones» and
   Crear restaurante refuse both off ("Un sitio necesita al menos una función prendida: merma o emplatado."): nothing
   changes and no row is written; the auditor's both-off line goes. No warning before a second function is turned on
-  (owner, 15 Dec).
+  (owner, 15 Dec). As built (3.21.2; HQ's built default, the owner may change it): a config.yaml where a site has
+  both functions off does not LOAD either (SiteConfig._one_function_on), so the api, the worker and the bot cannot
+  read the config until the file is fixed.
 - First, is it a plate (3.22): in every lane, a photo with no plate of food is discarded (owner, 10 Nov; the
   every-lane reach is HQ's reading). It vanishes: no plate row, no photo, +1 on the counter, and its cost stays as a
   number in Gasto. A plate of a dish that is not on the menu is still a plate (desconocido).
@@ -212,19 +214,33 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   rings again after its own timer (camara_tapada, lente_sucio, analista_callado and cola_en_pausa; telefono_pide once
   its request was answered or the phone was taken out). A problem that stays reminds every
   alerts.sharpness_cooldown_min (60; its minimum becomes 1): sitio_callado, pi_callada, analista_callado,
-  cola_en_pausa and cola_atorada too. A message Telegram failed to deliver is tried once more, only then.
+  cola_en_pausa and cola_atorada too. A message Telegram failed to deliver is tried once more, only then. As built
+  (3.21.3; HQ's built defaults, the owner may change any): a camera alert's reminder uses its restaurant's value of
+  alerts.sharpness_cooldown_min and a machine alert's (the queue, the analyst) the global value, never under one
+  minute, and a stored 0 loads and counts as one; «Aceptar» forgets the 10-minute mark of every phone for that camera
+  (the others were answered when the camera got its phone), Rechazar and Sacar that phone's; the analyst's clock
+  restarts at every change of the brake; the one retry lives in the bot's memory and a bot restart before the next
+  round loses it.
 - After an update (owner, 11 Nov; 3.21): a capture page left from before it stops, says "Se actualizó el sistema" and
   comes back with one tap, and the bot tells each restaurant's group once; a plain restart stops nobody. The push
   reply carries the page's version for it, and the camera's role and kitchen edge for the phone's screen. It works
-  from the update after the one that brings it. As built (3.21.4): the version is one fingerprint of the three files
-  a phone loads for /captura (captura.html, captura.js, app.js), so an update that leaves them as they were stops
-  nobody and sends no message, like a plain restart. The bot keeps the last version in the bitácora (action
+  from the update after the one that brings it. As built (3.21.4): the version is one fingerprint of the page's three
+  CODE files (captura.html, captura.js, app.js). The page loads a fourth file, app.css, left out on purpose: the
+  seven pages share it, and a style-only change must not stop every camera phone. So an update that leaves those
+  three files as they were (a style-only change included) stops nobody and sends no message, like a plain restart
+  (owner, 16 Dec). The bot keeps the last version in the bitácora (action
   captura.version, the system's own row) and at its start, when the build's version differs, tells each active
   restaurant that has a phone camera, once (none in mantenimiento); the first start that writes it tells nobody. A
   phone's browser may not give the screen-on lock back after the tap's reload: the page then shows its screen-on
-  button, as at every start (to be seen on a real phone at 3.21's server check).
+  button, as at every start (to be seen on a real phone at 3.22's deploy, the first update after the stop arrived:
+  3.21's server steps cannot show a reload after an update; if the button shows there, HQ puts it to the owner as ONE
+  yes or no and, on his yes, the cuartel changes its brief: cuartel, 16 Dec).
 - The texts: every new text is the owner's, decided one by one (26 Nov to 15 Dec); HQ's brief holds them and each
-  section builds its own. The helps of Funciones and Rol stay as they are.
+  section builds its own. The helps of Funciones and Rol stay as they are. Five wordings HQ built in 3.21 outside
+  those texts are the owner's too (16 Dec: yes to the five, each seen drawn on its screen): the «cuándo» line of
+  sistema_actualizado; the phone's log lines "rol nuevo: " and "borde-cocina nuevo: " (each followed by the name) and
+  "borde-cocina borrado"; that an update which leaves the page's three code files as they were stops nobody; «Por
+  día»'s «De dónde» for a deleted plate ("demo · Platos borrados por el sistema"); and the mark «(eliminado)».
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries
@@ -232,6 +248,16 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   functions off. Found in the code, with no stored plate touched by it: an outgoing plate whose answer could not be
   read twice is stored with a grade of 0 and no flag of its own, so the average would count it as a 0; fixed in 3.23
   with the totals.
+- Where the build stands and how it goes on (16 Dec): Section 3.21 is built and deployed; its server hand test is
+  PENDING: the owner does its 9 steps on the day of 3.22's deploy, BEFORE that deploy block is pasted, ending with a
+  phone capturing and demo out of mantenimiento (owner, 16 Dec). The deploy blocks of 3.22 and 3.23 go to the
+  cuartel first and are pasted in Claude Code only on the cuartel's GO. 3.22's block, before it changes anything,
+  checks that demo is out of mantenimiento and that a phone camera of demo is sending pictures; if not it STOPs with
+  the owner's two choices: a phone capturing and the block again, or the deploy without seeing #25 (then #25 and
+  its bot message are seen at 3.23's deploy). Reason: in mantenimiento the bot writes the new version down and tells
+  nobody, so that update's message is gone for good. Three stale lines stay as they are until their file is next
+  written whole, never by a block of their own: the query name UNNAME_COST_OF_SITE, the factory config.yaml's
+  comment on sharpness_cooldown_min, and the last sentence of audit()'s docstring (cuartel, 16 Dec).
 - What it amends, each from its section: this file's 3.11 (the alerts), 3.12 (the push reply), 3.13 (the confianza
   count), 3.13.2 (a request's 10 minutes), 3.14 (Gasto), 3.15 (the double confirm), 3.20.1 (the auditor's lines), and
   CLAUDE.md's hard rules 13 and 14. It wins over these SPEC lines: a role on every camera (Crear restaurante, Cámaras
