@@ -61,6 +61,8 @@ PhotoCondition = Literal["normal", "lampara"]
 CameraSource = Literal["phone", "pi"]
 CameraRole = Literal["return", "outgoing", "both"]
 KitchenEdge = Literal["top", "right", "bottom", "left"]
+# The side a plate came in from, as a camera's page reports it (3.22): an edge of the picture, a corner, or none.
+EntrySide = Literal["top", "bottom", "left", "right", "top-left", "top-right", "bottom-left", "bottom-right", "none"]
 ReviewBulkAction = Literal["verify_as_is", "not_plate", "reopen", "discard"]   # 'discard' = the F3 papelera
 
 # --- Fase-3 vocabularies (SPEC 1.3, 1.6) ------------------------------------------------
@@ -663,8 +665,9 @@ class UploadRequest(BaseModel):
     site: str = Field(min_length=1)
     camera: str | None = None
     record_type: RecordType = "return"
+    side: EntrySide | None = None       # upload_burst only: what a page of the capture rule reports (3.22)
 
-    @field_validator("site", "camera", mode="before")
+    @field_validator("site", "camera", "side", mode="before")
     @classmethod
     def _strip_and_blank_to_none(cls, value: Any) -> Any:
         if isinstance(value, str):

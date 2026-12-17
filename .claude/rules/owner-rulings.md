@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.1 (HEAD was 27eb702, Section 3.21's deploy).
+- Last update: Section 3.22.2 (HEAD was a1bdaa1, Section 3.22.1).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -89,7 +89,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 
 ## The two machines today
 - Laptop: Fase 3 through 3.20.1, plus Section 3.21's six parts (3.21.1 to 3.21.6, dcbba6f; the server runs the same
-  commit since 3.21's deploy block); one site, demo, whose Telegram chat is the
+  commit since 3.21's deploy block) and Section 3.22's code parts as each is committed (from 3.22.2; the server gets
+  them with 3.22's deploy block); one site, demo, whose Telegram chat is the
   real "LPQ demo-alertas" group (set in 3.8). The menu is at version 1 and holds 4 dishes: tartine_chipotle_club,
   ensalada_queso_cabra and omelette_champinones, plus tartine_aguacate, the retired placeholder, off on
   both machines.
@@ -152,7 +153,16 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   Nov: "the server decides; the phone and the Pi only send pictures"): the phone reports only the side a plate came in
   from, and upload_burst decides from the camera's role and calibration at that moment (regreso: merma; salida:
   emplatado; ambas: its zones); its reply tells the phone the type, for the screen. A page loaded before the deploy
-  still sends its own type: upload_burst reads it as the side.
+  still sends its own type: upload_burst reads it as the side. As built (3.22.2, the server's half; the page's half
+  is 3.22.3): the rules are brain/validator/lado.py. A page names the side by the picture's own edges (top, bottom,
+  left, right, a corner such as top-left, or none), so the calibration is read at the plate: a side that names the
+  kitchen edge is the kitchen zone, one that names the opposite edge the restaurant zone, and the middle of a side
+  has no direction. With no direction the plate goes to the merma lane WITH direction_dudosa, as before, until the
+  one call arrives with the v2 prompts. With one function a camera's plate is that function's whatever its stored
+  role. The plate keeps how it was typed (capture.decided_by: function, role, zone or none) and the side reported
+  (capture.side); the reply gains record_type, decided_by and direction_dudosa. An uncalibrated ambas camera's
+  plate gets a 400 that says uncalibrated: never stored, never billed. A burst with no camera (the curl road) is
+  not typed by the server: its own record_type and the function gate, as before.
 - The zones of a calibrated ambas camera (owner, 1 Dec; 3.22): the kitchen zone is the kitchen edge plus the kitchen
   half of each side; the restaurant zone, the opposite edge plus the restaurant half of each side; a corner belongs to
   its zone (HQ's reading). From the kitchen zone a plate is emplatado, from the restaurant zone merma, then its

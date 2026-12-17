@@ -1,9 +1,11 @@
 """The capture page's version (Section 3.21; owner, 11 Nov: after an update a phone's page stops and says why).
 
-One fingerprint of the three files a phone loads for /captura. The api puts it in /api/captura/yo and in every
-push reply; a page that loaded an older one stops, says "Se actualizó el sistema" and comes back with one tap. The
-bot compares it with the last one the bitácora holds and tells each restaurant's group once per change. An update
-that leaves these three files as they were stops nobody, like a plain restart.
+One fingerprint of the capture page's three CODE files (captura.html, captura.js, app.js). The page loads a fourth
+file, app.css, left out on purpose: the seven pages share it, and a style-only change must not stop every camera
+phone. The api puts the fingerprint in /api/captura/yo and in every push reply; a page that loaded an older one
+stops, says "Se actualizó el sistema" and comes back with one tap. The bot compares it with the last one the
+bitácora holds and tells each restaurant's group once per change. An update that leaves these three files as they
+were (a style-only change included) stops nobody, like a plain restart.
 
 Read from the image's own files, so the api and the bot of one build always agree. Nothing here writes.
 """

@@ -84,7 +84,7 @@ from api.auth import (
 from brain.capture.backends import PHOTO_ROOT
 from brain.db import queries as q
 from brain.db.migrations import REVIEW_NOT_PLATE, REVIEW_STATUSES, REVIEW_UNREVIEWED, REVIEW_VERIFIED
-from brain.validator import knobs, pagina
+from brain.validator import knobs, lado, pagina
 from brain.validator.models import (
     PRESENTATION_PROMPT_VERSION,
     PROMPT_VERSION,
@@ -894,6 +894,12 @@ def _register_burst(
     return {"plate_id": plate_id}
 
 
+# The capture rule (3.22): an ambas camera without its calibration records nothing while both functions are on.
+SIN_CALIBRAR = (
+    "cámara sin calibrar: no registra nada hasta que se calibre en Cámara (modo alineación); no se guardó nada"
+)
+
+
 @router.post("/api/upload_burst")
 async def upload_burst(
     request: Request,
@@ -902,11 +908,17 @@ async def upload_burst(
     camera: str | None = Form(None),
     record_type: str | None = Form(None),
     direction_dudosa: str | None = Form(None),
+    side: str | None = Form(None),
 ) -> Any:
     """1..capture.burst_frames JPEGs (THIS site's cap) -> the sharpest becomes the row (losers die in
     RAM), with capture.sharpness stamped, and ONE job: outgoing -> presentation at express priority
     (when the site's presentacion function is on), return -> analyze. A single-frame burst is the curl
-    road. THAT site's gafete or the pass of the phone on THAT camera (the wall, 3.13.2). A burst whose
+    road. A CAMERA's plate is typed HERE (the capture rule, 3.22: brain/validator/lado.py), from the site's
+    functions and the camera's role and calibration at this moment: the page reports only the side the plate
+    came in from (an older page's record_type and direction_dudosa are read as that side); an ambas camera
+    without its calibration is refused (the reply says uncalibrated), and the reply tells the type chosen. A
+    burst with no camera keeps its own record_type and the function gate, as before.
+    THAT site's gafete or the pass of the phone on THAT camera (the wall, 3.13.2). A burst whose
     every readable frame sits under the site's alerts.black_luma_max is refused at the door (never
     stored, never billed; the reply says black), and in a mixed burst only the frames above the floor
     compete. The row's photo is the winner as ONE light file, shrunk to PLATE_LIGHT_MAX_SIDE."""
@@ -917,7 +929,7 @@ async def upload_burst(
     if site is None or not site.strip():
         return _error(400, "missing site")
     try:
-        req = UploadRequest(site=site, camera=camera, record_type=record_type or "return")
+        req = UploadRequest(site=site, camera=camera, record_type=record_type or "return", side=side)
     except ValidationError as exc:
         first = exc.errors()[0]
         where = ".".join(str(p) for p in first.get("loc", ()))
@@ -926,14 +938,24 @@ async def upload_burst(
 
     cfg = load_config()
     burst_max = knobs.effective(cfg, "capture.burst_frames", req.site)
+    dudosa, decided_by = _truthy(direction_dudosa), None
     try:
         site_cfg = _site_cfg(cfg, req.site)
-        if req.camera is not None:
-            _source_or_403(by, _camera_cfg(site_cfg, req.site, req.camera), req.camera)
+        cam = _camera_cfg(site_cfg, req.site, req.camera) if req.camera is not None else None
+        if cam is not None:
+            _source_or_403(by, cam, req.camera)
         if len(photos) > burst_max:
             raise Rejected(400, f"burst too large: {len(photos)} frames, max {burst_max}")
-        # The server-side function gate: the browser gatekeeper already discards; a stray upload is
-        # refused here, never stored, never billed.
+        if cam is not None:
+            # The capture rule (3.22): the server decides a camera's plate; the page only says the side it came from.
+            decision = lado.decide(site_cfg.funciones, cam, side=req.side, record_type=record_type, dudosa=dudosa)
+            if decision.refused:
+                log.info("upload_burst refused uncalibrated site=%s camera=%s frames=%d", req.site, req.camera, len(photos))
+                return JSONResponse(status_code=400, content={"error": SIN_CALIBRAR, "uncalibrated": True})
+            req = req.model_copy(update={"record_type": decision.record_type})
+            dudosa, decided_by = decision.direction_dudosa, decision.decided_by
+        # The server-side function gate, for a burst with no camera (a camera's plate is always typed to a
+        # function that is on): a stray upload is refused here, never stored, never billed.
         if req.record_type == "outgoing" and not site_cfg.funciones.presentacion:
             raise Rejected(400, f"la funcion presentacion esta apagada en el sitio {req.site}: el plato se descarta")
         if req.record_type == "return" and not site_cfg.funciones.merma:
@@ -968,8 +990,12 @@ async def upload_burst(
     shrink_ms = (time.perf_counter() - started) * 1000
 
     capture: dict[str, Any] = {"sharpness": score}
-    if _truthy(direction_dudosa):
+    if dudosa:
         capture["direction_dudosa"] = True
+    if decided_by is not None:
+        capture["decided_by"] = decided_by      # how the server typed it: function, role, zone or none (3.22)
+        if req.side is not None:
+            capture["side"] = req.side          # what the page reported, kept for the record
     if req.record_type == "outgoing":
         job_kind, priority, prompt_version = JOB_KIND_PRESENTATION, JOB_PRIORITY_EXPRESS, PRESENTATION_PROMPT_VERSION
     else:
@@ -992,6 +1018,15 @@ async def upload_burst(
     out: dict[str, Any] = {"plate_id": result["plate_id"], "sharpness": score, "frames": len(frames), "chosen": best, "kind": job_kind}
     if result.get("duplicate"):
         out["duplicate"] = True
+    out["record_type"] = req.record_type        # the type this plate got, for the page's screen (3.22)
+    if dudosa:
+        out["direction_dudosa"] = True
+    if decided_by is not None:
+        out["decided_by"] = decided_by
+        log.info(
+            "upload_burst decided plate_id=%s record_type=%s decided_by=%s side=%s direction_dudosa=%s",
+            result["plate_id"], req.record_type, decided_by, req.side, dudosa,
+        )
     if data is not original:
         out["shrink_ms"] = round(shrink_ms, 1)     # absent when the winner was already light
     return out
