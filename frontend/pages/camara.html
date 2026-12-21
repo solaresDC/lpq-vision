@@ -20,7 +20,14 @@
   .arrow.right { right: 8px; top: 50%; transform: translateY(-50%); }
   .arrow.kitchen { background: rgba(224,138,30,.9); }
   .arrow.room { background: rgba(46,158,91,.9); }
-  .arrow.off { background: rgba(120,120,120,.9); }
+  /* the division between the kitchen zone and the restaurant zone: the middle of the picture, each side in its color */
+  .divide { position: absolute; pointer-events: none; }
+  .divide.top, .divide.bottom { left: 0; right: 0; top: 50%; margin-top: -3px; border-top: 3px solid; border-bottom: 3px solid; }
+  .divide.left, .divide.right { top: 0; bottom: 0; left: 50%; margin-left: -3px; border-left: 3px solid; border-right: 3px solid; }
+  .divide.top { border-top-color: rgba(224,138,30,.95); border-bottom-color: rgba(46,158,91,.95); }
+  .divide.bottom { border-top-color: rgba(46,158,91,.95); border-bottom-color: rgba(224,138,30,.95); }
+  .divide.left { border-left-color: rgba(224,138,30,.95); border-right-color: rgba(46,158,91,.95); }
+  .divide.right { border-left-color: rgba(46,158,91,.95); border-right-color: rgba(224,138,30,.95); }
   .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #ccc; padding: 20px; text-align: center; }
   .switch { display: flex; align-items: center; gap: 8px; min-height: var(--tap); }
   .switch input { width: 24px; height: 24px; }
@@ -49,6 +56,7 @@
       <div class="arrow bottom hidden" id="arrow-bottom"></div>
       <div class="arrow left hidden" id="arrow-left"></div>
       <div class="arrow right hidden" id="arrow-right"></div>
+      <div class="divide hidden" id="divide"></div>
       <div class="empty" id="empty">elige una cámara y pide una copia</div>
       <div class="wait hidden" id="wait"><div class="spin"></div><span id="wait-text"></span></div>
     </div>

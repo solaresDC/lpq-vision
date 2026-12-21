@@ -30,12 +30,27 @@ const loadBtn = el("button", { class: "primary", text: "Cargar" });
 if (!sess.admin) siteInput.disabled = true;
 $("#picker").append(el("div", {}, el("label", { text: "Sitio" }), siteInput), el("div", {}, el("label", { text: "Cámara" }), camSelect), el("div", {}, loadBtn));
 
+// The capture rule (Section 3.22): roles and calibration exist only with BOTH functions on. With one function no
+// role is shown; the arrows, the division line and the borde-cocina are an ambas camera's, with both functions on.
+function bothOn() {
+  return Boolean(S.st && S.st.funciones.merma && S.st.funciones.presentacion);
+}
+
+function calibrates() {
+  return bothOn() && Boolean(S.cam) && S.cam.role === "both";
+}
+
+function camLabel(name) {
+  const c = S.st.cameras[name];
+  return name + " (" + (bothOn() ? c.role + ", " : "") + c.source + ")";
+}
+
 async function loadState() {
   S.site = siteInput.value.trim();
   S.st = await api(`/api/camera/state?site=${encodeURIComponent(S.site)}`);
   const names = Object.keys(S.st.cameras);
   const keep = names.includes(camSelect.value) ? camSelect.value : names[0] || "";
-  camSelect.replaceChildren(...names.map((n) => el("option", { value: n, text: `${n} (${S.st.cameras[n].role}, ${S.st.cameras[n].source})` })));
+  camSelect.replaceChildren(...names.map((n) => el("option", { value: n, text: camLabel(n) })));
   camSelect.value = keep;
   S.camera = keep;
   S.cam = S.st.cameras[keep] || null;
@@ -49,8 +64,9 @@ function paintCamInfo() {
   const c = S.cam;
   if (!c) { $("#cam-info").textContent = "este sitio no tiene cámaras"; return; }
   const f = S.st.funciones;
-  const parts = [`rol ${c.role}`, `fuente ${c.source}`, `merma ${f.merma ? "ON" : "off"}`, `presentación ${f.presentacion ? "ON" : "off"}`];
-  parts.push(c.kitchen_edge ? `borde-cocina: ${EDGE_ES[c.kitchen_edge]}` : "sin calibrar");
+  const parts = ["fuente " + c.source, "merma " + (f.merma ? "ON" : "off"), "presentación " + (f.presentacion ? "ON" : "off")];
+  if (bothOn()) parts.unshift("rol " + c.role);   // one function: no role and no calibration
+  if (calibrates()) parts.push(c.kitchen_edge ? "borde-cocina: " + EDGE_ES[c.kitchen_edge] : "sin calibrar: no registra nada");
   if (c.last_frame_age_s !== undefined) parts.push(`última copia hace ${c.last_frame_age_s} s`);
   if (c.align.active) parts.push(`⏸ alineación activa (${c.align.seconds_left} s)`);
   $("#cam-info").textContent = parts.join(" · ");
@@ -60,14 +76,19 @@ function paintCamInfo() {
 function paintArrows() {
   const arrows = { top: $("#arrow-top"), bottom: $("#arrow-bottom"), left: $("#arrow-left"), right: $("#arrow-right") };
   for (const a of Object.values(arrows)) { a.className = "arrow hidden"; a.textContent = ""; }
-  if (!S.cam || S.cam.role !== "both") return;
+  const divide = document.getElementById("divide");
+  divide.className = "divide hidden";
+  if (!calibrates()) return;   // arrows only with both functions on and an ambas camera
   const edge = S.alignStop ? S.edge : S.cam.kitchen_edge;
   if (!edge) return;
-  const f = S.st.funciones, k = edge, r = OPPOSITE[edge];
-  arrows[k].className = `arrow ${k} ${f.presentacion ? "kitchen" : "off"}`;
-  arrows[k].textContent = f.presentacion ? "🟠 COCINA" : "COCINA · se descarta";
-  arrows[r].className = `arrow ${r} ${f.merma ? "room" : "off"}`;
-  arrows[r].textContent = f.merma ? "🟢 RESTAURANTE" : "RESTAURANTE · se descarta";
+  const k = edge, r = OPPOSITE[edge];
+  // The division between the two zones: the middle of the picture, drawn with the kitchen's color on the kitchen's
+  // side. A plate that comes in on the kitchen's side of it is emplatado; on the other side, merma.
+  divide.className = "divide " + k;
+  arrows[k].className = "arrow " + k + " kitchen";
+  arrows[k].textContent = "🟠 COCINA";
+  arrows[r].className = "arrow " + r + " room";
+  arrows[r].textContent = "🟢 RESTAURANTE";
 }
 
 loadBtn.addEventListener("click", async () => { try { await loadState(); toast("cámara cargada", "ok"); } catch (err) { toast(err.message, "bad"); } });
@@ -200,6 +221,10 @@ function fmtCount(s) { return `${String(Math.floor(s / 60)).padStart(2, "0")}:${
 function paintEdgeControls() {
   const box = $("#edge-controls");
   box.replaceChildren();
+  if (!bothOn()) {   // one function: no roles, no arrows, no borde-cocina; the aiming video and its sharpness stay
+    box.append(el("span", { class: "muted", text: "una sola función: sin flechas, solo nitidez" }));
+    return;
+  }
   if (!S.cam || S.cam.role !== "both") {
     box.append(el("span", { class: "muted", text: `cámara de rol ${S.cam ? S.cam.role : "?"}: sin flechas, solo nitidez` }));
     return;

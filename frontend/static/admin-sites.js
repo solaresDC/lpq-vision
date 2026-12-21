@@ -57,6 +57,11 @@ const SOURCES = [["phone", "teléfono"], ["pi", "Pi"]];
 const ROLES = [["return", "regreso"], ["outgoing", "salida"], ["both", "ambas"]];
 const ACCOUNT_ROLES = [["manager", "manager (un sitio)"], ["admin", "admin (todos los sitios)"]];
 const EDGES = { top: "arriba", right: "derecha", bottom: "abajo", left: "izquierda" };
+// The capture rule (Section 3.22): a camera's role and its calibration exist only with BOTH functions on. With one
+// function no role is shown or asked (the stored one stays, ignored) and SIN_ROL stands where the selector was.
+const SIN_ROL = "Con una sola función las cámaras no llevan rol: el modelo revisa que cada plato sea de esa función.";
+const PIERDE = "Pierde su calibración (borde-cocina): no registra nada hasta que la recalibren en Cámara (modo alineación).";
+const bothOn = (f) => Boolean(f && f.merma && f.presentacion);
 const INLINE = "width: auto;";
 const CHECK = "width: auto; min-height: 0; margin: 0;";
 const CHECK_LABEL = "display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font-size: 15px;";
@@ -204,11 +209,12 @@ function field(label, input, help) {
 }
 
 // The three helps of a camera's fields, once under its rows (they serve every row of the table too).
-function cameraHelps() {
+// rolHelp: the Rol help's node, or null with one function (it leaves with the selector).
+function cameraHelps(rolHelp) {
   return el("div", {},
     fieldHelp(AYUDAS.camara, { name: "Nombre" }),
     fieldHelp(AYUDAS.fuente, { name: "Fuente" }),
-    fieldHelp(AYUDAS.rol, { name: "Rol" }));
+    rolHelp);
 }
 
 function sitePath(site) {
@@ -560,11 +566,12 @@ function camerasBlock(s, ctx, error) {
 function cameraBlock(s, c, ctx, error) {
   const piDown = c.source === "pi" && c.luz !== "pi";
   const light = c.luz === "telefono" && c.telefono ? LUZ.telefono + ": «" + c.telefono.nombre + "»" : LUZ[c.luz];
-  const edge = c.role === "both" ? " · " + (c.kitchen_edge ? "cocina: " + EDGES[c.kitchen_edge] : "sin calibrar") : "";
+  const both = bothOn(s.funciones);   // one function: the line names only the source (no role, no calibration)
+  const edge = c.role === "both" ? " · " + (c.kitchen_edge ? "cocina: " + EDGES[c.kitchen_edge] : "sin calibrar: no registra nada") : "";
   const parts = [
     el("div", { class: "kit-head" },
       el("span", { class: "kit-name", text: c.name }),
-      el("span", { class: "muted", text: word(SOURCES, c.source) + " · " + word(ROLES, c.role) + edge })),
+      el("span", { class: "muted", text: word(SOURCES, c.source) + (both ? " · " + word(ROLES, c.role) + edge : "") })),
     el("div", { style: c.luz === "nada" ? LIGHT_OFF : LIGHT_ON, text: light }),
   ];
   if (piDown) {
@@ -589,7 +596,7 @@ function cameraBlock(s, c, ctx, error) {
   if (c.source === "phone") {
     buttons.push(wire(btn("Relevo a Pi"), error, async () => {
       const who = c.telefono ? " El teléfono «" + c.telefono.nombre + "» deja de capturarla y sale de la cámara." : "";
-      const lost = c.kitchen_edge ? " Pierde su calibración (borde-cocina)." : "";
+      const lost = both && c.kitchen_edge ? " " + PIERDE : "";
       if (!window.confirm("La cámara " + c.name + " vuelve a su Pi." + who + lost + " ¿Seguir?")) return;
       await api(sitePath(s.site) + "/cameras/" + enc(c.name) + "/source", { method: "POST", json: { source: "pi" } });
       toast("relevo hecho: " + c.name + " ahora es Pi", "ok");
@@ -702,7 +709,7 @@ function pendingLine(s, c, p, ctx, error) {
   const accept = wire(btn("Aceptar", "ok"), error, async () => {
     const notes = [];
     if (c.source === "pi") {
-      notes.push("La cámara " + c.name + " deja la Pi y pasa al teléfono «" + p.nombre + "»" + (c.kitchen_edge ? " (pierde su calibración)" : "") + ".");
+      notes.push("La cámara " + c.name + " deja la Pi y pasa al teléfono «" + p.nombre + "»." + (bothOn(s.funciones) && c.kitchen_edge ? " " + PIERDE : ""));
     }
     if (p.viene_de) notes.push("«" + p.nombre + "» deja " + p.viene_de + ", que queda libre.");
     else if (p.otro_sitio) notes.push("«" + p.nombre + "» deja su cámara de otro sitio, que queda libre.");
@@ -719,7 +726,8 @@ function pendingLine(s, c, p, ctx, error) {
   return el("div", { class: "kit-edit" }, el("span", { text: text }), accept, reject);
 }
 
-// The admin's own row of a camera: its role, and Quitar (the double confirm).
+// The admin's own row of a camera: its role (only with both functions on; with one, SIN_ROL says why there is
+// none), and Quitar (the double confirm).
 function cameraAdminRow(s, c, ctx, error) {
   const role = choice(ROLES, c.role);
   role.dataset.key = "rol:" + c.name;
@@ -736,6 +744,7 @@ function cameraAdminRow(s, c, ctx, error) {
       ctx.refresh();
     }
   });
+  if (!bothOn(s.funciones)) return el("div", { class: "kit-edit" }, el("span", { class: "muted", text: SIN_ROL }), remove);
   return el("div", { class: "kit-edit" }, el("span", { class: "muted", text: "Rol" }), role, saveRole, remove);
 }
 
@@ -948,7 +957,8 @@ function addCameraBlock(s, ctx, error) {
   return el("div", { style: ADD_BLOCK },
     el("div", { style: "font-weight: 600; margin-bottom: 4px;", text: "Agregar una cámara a " + s.site }),
     addCameraRow(s, ctx, error),
-    cameraHelps());
+    bothOn(s.funciones) ? null : el("div", { class: "muted", text: SIN_ROL }),
+    cameraHelps(bothOn(s.funciones) ? fieldHelp(AYUDAS.rol, { name: "Rol" }) : null));
 }
 
 function addCameraRow(s, ctx, error) {
@@ -961,7 +971,8 @@ function addCameraRow(s, ctx, error) {
     const wanted = name.value.trim();
     // A name the site already has is refused here at once, and by the server too (nueva: never an edit of it).
     if (s.cameras.some((c) => c.name === wanted)) {
-      throw new Error("Ya hay una cámara " + wanted + " en " + s.site + ": su rol se cambia en su propia fila.");
+      throw new Error("Ya hay una cámara " + wanted + " en " + s.site
+        + (bothOn(s.funciones) ? ": su rol se cambia en su propia fila." : "."));
     }
     await api(sitePath(s.site) + "/cameras", {
       method: "POST", json: { name: wanted, source: source.value, role: role.value, nueva: true },
@@ -972,7 +983,8 @@ function addCameraRow(s, ctx, error) {
     toast("cámara agregada", "ok");
     ctx.refresh();
   });
-  return el("div", { class: "kit-edit", style: "margin-top: 8px;" }, name, source, role, add);
+  // One function: no role is asked; the camera is stored with the selector's own start (ambas), ignored until then.
+  return el("div", { class: "kit-edit", style: "margin-top: 8px;" }, name, source, bothOn(s.funciones) ? role : null, add);
 }
 
 function showKey(box, key) {
@@ -1142,6 +1154,7 @@ function camInputs() {
   return {
     node: el("div", { class: "kit-edit", style: "margin-bottom: 6px;" }, name, source, role),
     read: () => ({ name: name.value.trim(), source: source.value, role: role.value }),
+    roles: (both) => role.classList.toggle("hidden", !both),   // one function: no role selector
   };
 }
 
@@ -1178,11 +1191,23 @@ function createCard(ctx, perSite) {
   const pres = checkbox("Emplatado (platos que salen)", true);
   const cams = [camInputs()];
   const camBox = el("div", {}, cams[0].node);
+  // The capture rule: the role selectors, their help and SIN_ROL follow the two boxes above as they are ticked.
+  const sinRol = el("div", { class: "muted hidden", text: SIN_ROL });
+  const rolHelp = fieldHelp(AYUDAS.rol, { name: "Rol" });
+  const syncRoles = () => {
+    const on = (merma.box.checked ? 1 : 0) + (pres.box.checked ? 1 : 0);
+    for (const c of cams) c.roles(on === 2);
+    rolHelp.classList.toggle("hidden", on !== 2);
+    sinRol.classList.toggle("hidden", on !== 1);
+  };
+  merma.box.addEventListener("change", syncRoles);
+  pres.box.addEventListener("change", syncRoles);
   const more = wire(btn("Otra cámara"), error, async () => {
     if (cams.length >= MAX_CAMERAS) throw new Error("Máximo " + MAX_CAMERAS + " cámaras por sitio.");
     const extra = camInputs();
     cams.push(extra);
     camBox.append(extra.node);
+    syncRoles();
   });
   const chat = chatField(null);
   const test = wire(btn("Enviar prueba"), error, async () => {
@@ -1227,7 +1252,7 @@ function createCard(ctx, perSite) {
     el("label", { text: "Funciones" }),
     el("div", { class: "kit-edit" }, merma.node, pres.node),
     fieldHelp(AYUDAS.funciones),
-    el("h3", { text: "Cámaras" }), camBox, el("div", { class: "kit-edit" }, more), cameraHelps(),
+    el("h3", { text: "Cámaras" }), camBox, sinRol, el("div", { class: "kit-edit" }, more), cameraHelps(rolHelp),
     el("h3", { text: "Grupo de Telegram (opcional)" }),
     el("div", { class: "kit-edit" }, chat.node, test),
     el("div", { class: "kit-hint", text: DIGITS_HINT }),

@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.3 (HEAD was c7df572, Section 3.22.2).
+- Last update: Section 3.22.4 (HEAD was f3bd6a2, Section 3.22.3).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -150,7 +150,12 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   plate is the function's and gets its check (owner, 6 Nov). The stored role key stays in config.yaml, ignored; a
   deploy rewrites no role. As built (3.22.3): the phone's page shows the function in place of a role (the brief's
   text 11: the chip «solo merma» and the sign «SOLO MERMA» with merma's icon; the same for emplatado), no arrows,
-  looks at no side and sends none.
+  looks at no side and sends none. As built (3.22.4): in Sitios y cuentas a camera's line names only its source and
+  no Rol selector or Rol help is shown (text 4 stands in each camera's own row, under Agregar una cámara's row and
+  under the cameras of Crear restaurante, where the selectors follow the two boxes as they are ticked); the relevo's
+  confirms say nothing of the calibration; a camera added meanwhile is stored with the selector's own start (ambas),
+  ignored. The Auditor judges no role and no calibration. /camara shows no role in its list or its status line, no
+  arrows and no borde-cocina (texts 8 and 9); the aiming video stays for every camera.
 - BOTH functions on (3.22): the roles exist (regreso, salida, ambas). The server decides each plate's type (owner, 10
   Nov: "the server decides; the phone and the Pi only send pictures"): the phone reports only the side a plate came in
   from, and upload_burst decides from the camera's role and calibration at that moment (regreso: merma; salida:
@@ -183,13 +188,17 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   function's check. No direction (the division itself, a plate set down from above, an entry seen by edges of both
   zones): ONE call decides what the plate is and analyzes it as that, never a second automatic call (owner, 10 Nov).
   Sure eaten: merma, counts. Sure fresh: emplatado, counts. Not sure: analyzed as the likelier type and kept as a
-  «dirección dudosa».
+  «dirección dudosa». As built (3.22.4): /camara draws the division over the picture whenever it draws the arrows
+  (in the alignment mode and in the mirilla): a double line through the middle of the picture, orange on the
+  kitchen's side and green on the restaurant's, with no text; the camera is aimed until the pass sits on it.
 - An ambas camera without its calibration (new, its role just changed to ambas, the second function just turned on, or
   after any relevo: the line dies with every change of source and the incoming device recalibrates) records NOTHING
   until it is calibrated (owner, 6 and 10 Nov; 3.22): upload_burst refuses its plates (no row, no photo, no model
   call, no cost), the phone counts each as discarded with its reason, the Auditor's line says it records nothing, the
   relevo's message says it lost its calibration, and the bot repeats it about every alerts.calibration_min (5 minutes;
-  its own knob) inside the site's hours. A phone that replaces a phone keeps the calibration.
+  its own knob) inside the site's hours. A phone that replaces a phone keeps the calibration. As built (3.22.4): the
+  Auditor's line is text 7, the camera's line in Sitios y cuentas text 5, the two relevo confirms carry text 6
+  (only with both functions on), and /camara's status line says text 10.
 - The counter and «Descartados por el chequeo» (machine room, the admin's; 3.22). The counter: per day, global or per
   restaurant, how many plates the check made vanish and their share of the plates seen, with the dudosas that came in
   and how many expired unreviewed. The switch: turned on by hand, it turns off by itself (24 h by default, at most 7
@@ -265,6 +274,12 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   sistema_actualizado; the phone's log lines "rol nuevo: " and "borde-cocina nuevo: " (each followed by the name) and
   "borde-cocina borrado"; that an update which leaves the page's three code files as they were stops nobody; «Por
   día»'s «De dónde» for a deleted plate ("demo · Platos borrados por el sistema"); and the mark «(eliminado)».
+  HQ's built defaults since then, which the owner may change (each told to him with its part). In 3.22.3: the
+  phone's log words for a corner («arriba a la izquierda», «arriba a la derecha», «abajo a la izquierda» and
+  «abajo a la derecha»), «una sola función», and its line «descartado: cámara sin calibrar, no se guardó nada».
+  In 3.22.4: with one function a camera's line shows only its source, and a repeated camera name is refused with
+  «Ya hay una cámara X en SITIO.» (without the words about its role); /camara's status line speaks of calibration
+  only for an ambas camera (a regreso or salida camera no longer says «sin calibrar»); the division line's look.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

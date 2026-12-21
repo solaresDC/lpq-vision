@@ -247,17 +247,17 @@ def audit(site_cfg: SiteConfig) -> list[str]:
     notes: list[str] = []
     if not cams:
         notes.append("El sitio no tiene cámaras.")
-    if f.merma and not any(c.role in ("return", "both") for c in cams.values()):
-        notes.append("La merma está prendida pero ninguna cámara ve platos que regresan (rol regreso o ambas).")
-    if f.presentacion and not any(c.role in ("outgoing", "both") for c in cams.values()):
-        notes.append("El emplatado está prendido pero ninguna cámara ve platos que salen (rol salida o ambas).")
-    for name, cam in cams.items():
-        if cam.role == "return" and not f.merma:
-            notes.append(f"La cámara {name} solo ve regresos, pero la merma está apagada: el teléfono descarta sus fotos.")
-        if cam.role == "outgoing" and not f.presentacion:
-            notes.append(f"La cámara {name} solo ve salidas, pero el emplatado está apagado: el teléfono descarta sus fotos.")
-        if cam.role == "both" and cam.kitchen_edge is None:
-            notes.append(f"La cámara {name} ve en ambas direcciones pero no está calibrada: falta el borde-cocina (modo alineación en /camara).")
+    if f.merma and f.presentacion:
+        # The capture rule (Section 3.22): roles and calibration exist only with BOTH functions on. With one function
+        # every plate is that function's, so no role line and no calibration line applies to the site.
+        if not any(c.role in ("return", "both") for c in cams.values()):
+            notes.append("La merma está prendida pero ninguna cámara ve platos que regresan (rol regreso o ambas).")
+        if not any(c.role in ("outgoing", "both") for c in cams.values()):
+            notes.append("El emplatado está prendido pero ninguna cámara ve platos que salen (rol salida o ambas).")
+        for name, cam in cams.items():
+            if cam.role == "both" and cam.kitchen_edge is None:
+                notes.append(f"La cámara {name} ve en ambas direcciones pero no está calibrada: no registra nada "
+                             "hasta calibrar su borde-cocina (modo alineación en /camara).")
     bad = [f"{AUDIT_BAD} {n}" for n in notes]
     if f.merma and f.presentacion:
         mide = f"{AUDIT_OK} Mide merma y emplatado."
