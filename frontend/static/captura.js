@@ -1,9 +1,11 @@
 // LPQ_VISION captura.js: the phone capture page (T-C1, sealed contract of Arch section 3).
 // The guard lives HERE, in the browser: a tiny gray copy of the video is sampled ten times a
 // second; an abrupt change is an arrival, calm frames confirm the landing, a burst of full
-// frames goes to /api/upload_burst and the SERVER keeps the sharpest. Direction comes from the
-// entry edge of the first movement, mapped through the calibrated kitchen edge. A function
-// that is OFF is discarded right here: no request leaves the phone, nothing is stored or billed.
+// frames goes to /api/upload_burst and the SERVER keeps the sharpest. The capture rule (Section 3.22):
+// the SERVER decides each plate's type. With both functions on, an ambas camera's page reports only the
+// SIDE the plate came in from (the halves of the picture where it crossed the border); with one function,
+// or on a regreso or salida camera, the page looks at no side at all. The reply tells the type, and an
+// ambas camera without its calibration is answered uncalibrated (counted as discarded, never an error).
 // Copies for the mirilla go to /api/camera/frame and live in the api's RAM only.
 //
 // Section 3.13.2 (owner, 11 and 12 Oct): phones only, in the phone's browser (no Home-Screen app),
@@ -33,9 +35,9 @@ const SAMPLE_H = 48;
 const SAMPLE_MS = 100;          // ~10 samples per second
 const PIXEL_DELTA = 28;         // a pixel "changed" when its gray value moved more than this (0-255)
 const BURST_GAP_MS = 150;       // spacing between the frames of a burst
-const EDGE_BAND = 0.3;          // the outer 30% of each side counts as that edge
-const EDGE_MARGIN = 1.5;        // the winning edge must beat the runner-up by this factor, else dudosa
-const MOTION_FRAMES_FOR_EDGE = 2; // the first movement frames decide the entry edge
+const EDGE_RING = 0.12;          // the outer 12% of the picture is its border: what comes in crosses it first
+const EDGE_MARGIN = 1.5;        // a half of the picture must beat the other by this factor to name the side
+const ENTRY_LOOKBACK = 3; // the samples just before an arrival still show the plate on its way in
 // The push cadence is the knob capture.frame_poll_s (Perillas): /api/captura/yo and every push reply
 // carry it as frame_poll_s, and the page never writes a number of its own. One speed, watched or not.
 let pushMs = 0;                 // set from the camera's stage before any capture starts
@@ -65,6 +67,15 @@ const STOP_KEY = "lpq.captura.detenida";          // this tab's "Sí, salir" out
 const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
 const EDGE_ES = { top: "arriba", bottom: "abajo", left: "izquierda", right: "derecha" };
 const ROLE_ES = { return: "📥 regresan (merma)", outgoing: "📤 salen (emplatado)", both: "🔀 ambos sentidos" };
+const SIDE_ES = {   // the side a plate came in from, as the log says it
+  top: "arriba", bottom: "abajo", left: "izquierda", right: "derecha",
+  "top-left": "arriba a la izquierda", "top-right": "arriba a la derecha",
+  "bottom-left": "abajo a la izquierda", "bottom-right": "abajo a la derecha",
+};
+const SOLO_ES = {   // one function on: the chip and the sign name the function, not a role
+  merma: ["📥 solo merma", "📥 SOLO MERMA"],
+  presentacion: ["📤 solo emplatado", "📤 SOLO EMPLATADO"],
+};
 
 // The code after the # of the address (the link's), as typed: the server reads it, the page only carries it.
 function codeInAddress() {
@@ -89,7 +100,7 @@ const S = {
   knobs: null, funciones: null, cam: null,
   stream: null, running: false, paused: false, busy: false, starting: false,
   prev: null, baseline: null, lastCaptured: null, occupied: false,
-  inMotion: false, motionFrames: 0, calmFrames: 0, entryCounts: null,
+  inMotion: false, calmFrames: 0, entryCounts: null, trail: [],
   counts: { captured: 0, discarded: 0 },
   watching: false, align: { active: false }, countdownTimer: null, secondsLeft: 0,
   lastPushAt: 0, pushGen: 0, sampleTimer: null, watchTimer: null,
@@ -473,28 +484,34 @@ function paintRole() {
   byId("role-chip").classList.remove("hidden");      // the role is the stage's: the screens hide it
   const sign = byId("rolesign");
   if (!cam) { chip("role-chip", "cámara desconocida", "bad"); sign.textContent = "cámara no configurada"; return; }
-  const f = S.funciones || {};
+  if (!bothOn()) {
+    // One function on (the capture rule): no role, no calibration, no arrows; every plate is that function's.
+    const solo = SOLO_ES[(S.funciones || {}).presentacion ? "presentacion" : "merma"];
+    chip("role-chip", solo[0], "ok");
+    sign.textContent = solo[1];
+    return;
+  }
   if (cam.role === "return") {
-    chip("role-chip", ROLE_ES.return, f.merma ? "ok" : "bad");
-    sign.textContent = f.merma ? "📥 PLATOS QUE REGRESAN" : "⚠ función MERMA apagada: todo se descarta";
+    chip("role-chip", ROLE_ES.return, "ok");
+    sign.textContent = "📥 PLATOS QUE REGRESAN";
     return;
   }
   if (cam.role === "outgoing") {
-    chip("role-chip", ROLE_ES.outgoing, f.presentacion ? "ok" : "bad");
-    sign.textContent = f.presentacion ? "📤 PLATOS QUE SALEN" : "⚠ función PRESENTACIÓN apagada: todo se descarta";
+    chip("role-chip", ROLE_ES.outgoing, "ok");
+    sign.textContent = "📤 PLATOS QUE SALEN";
     return;
   }
   // role both: the arrows, always visible once calibrated
   chip("role-chip", ROLE_ES.both, cam.kitchen_edge ? "ok" : "warn");
   if (!cam.kitchen_edge) {
-    sign.textContent = "⚠ sin calibrar: el gerente la calibra en Cámara (modo alineación). Mientras, todo va a revisión";
+    sign.textContent = "⚠ sin calibrar: no registra nada hasta que el gerente la calibre en Cámara (modo alineación)";
     return;
   }
   const k = cam.kitchen_edge, r = OPPOSITE[k];
-  arrows[k].className = "arrow " + k + " " + (f.presentacion ? "kitchen" : "off");
-  arrows[k].textContent = f.presentacion ? "🟠 COCINA → salen" : "COCINA (presentación apagada: se descarta)";
-  arrows[r].className = "arrow " + r + " " + (f.merma ? "room" : "off");
-  arrows[r].textContent = f.merma ? "🟢 RESTAURANTE → regresan" : "RESTAURANTE (merma apagada: se descarta)";
+  arrows[k].className = "arrow " + k + " kitchen";
+  arrows[k].textContent = "🟠 COCINA → salen";
+  arrows[r].className = "arrow " + r + " room";
+  arrows[r].textContent = "🟢 RESTAURANTE → regresan";
   sign.textContent = "cocina: " + EDGE_ES[k] + " · restaurante: " + EDGE_ES[r];
 }
 
@@ -515,15 +532,16 @@ function diff(a, b) {
   return { pct: (100 * n) / a.length, mask };
 }
 
-function edgeCounts(mask) {
+// The picture's border, by halves: how many changed pixels of the outer ring are in the upper half, the lower
+// half, the left half and the right half. A plate, or the arm that carries it, crosses the ring where it comes in.
+function ringHalves(mask) {
   const out = { top: 0, bottom: 0, left: 0, right: 0 };
-  const bx = Math.round(SAMPLE_W * EDGE_BAND), by = Math.round(SAMPLE_H * EDGE_BAND);
+  const bx = Math.round(SAMPLE_W * EDGE_RING), by = Math.round(SAMPLE_H * EDGE_RING);
   for (let y = 0; y < SAMPLE_H; y++) for (let x = 0; x < SAMPLE_W; x++) {
     if (!mask[y * SAMPLE_W + x]) continue;
-    if (y < by) out.top++;
-    if (y >= SAMPLE_H - by) out.bottom++;
-    if (x < bx) out.left++;
-    if (x >= SAMPLE_W - bx) out.right++;
+    if (y >= by && y < SAMPLE_H - by && x >= bx && x < SAMPLE_W - bx) continue;   // inside the ring: not the border
+    if (y < SAMPLE_H / 2) out.top++; else out.bottom++;
+    if (x < SAMPLE_W / 2) out.left++; else out.right++;
   }
   return out;
 }
@@ -531,22 +549,27 @@ function edgeCounts(mask) {
 function sample() {
   if (!S.running || S.paused || S.busy || video.readyState < 2 || !trackLive()) return;
   const g = grayFrame();
-  if (!S.prev) { S.prev = g; S.baseline = g; return; }   // the first frame is the empty zone
+  if (!S.prev) { S.prev = g; S.baseline = g; S.trail = []; return; }   // the first frame is the empty zone
   const { pct, mask } = diff(g, S.prev);
   S.prev = g;
   const T = S.knobs.diff_threshold;
+  const ring = tracksSide() ? ringHalves(mask) : null;   // one function or a one-way camera: no side is looked for
   if (pct >= T) {
-    if (!S.inMotion) { S.inMotion = true; S.motionFrames = 0; S.entryCounts = { top: 0, bottom: 0, left: 0, right: 0 }; }
-    if (S.motionFrames < MOTION_FRAMES_FOR_EDGE) {
-      const c = edgeCounts(mask);
-      for (const k of Object.keys(c)) S.entryCounts[k] += c[k];
+    if (!S.inMotion) {
+      // An arrival begins. Its side is where the border was crossed: in the samples just before, and in this one.
+      S.inMotion = true;
+      S.entryCounts = { top: 0, bottom: 0, left: 0, right: 0 };
+      for (const c of (ring ? S.trail.concat([ring]) : [])) for (const k of Object.keys(c)) S.entryCounts[k] += c[k];
+      S.trail = [];
     }
-    S.motionFrames++;
     S.calmFrames = 0;
     status("movimiento… (" + pct.toFixed(0) + " %)");
     return;
   }
-  if (!S.inMotion) return;
+  if (!S.inMotion) {   // quiet: keep the last samples, a plate on its way in shows in them first
+    if (ring) { S.trail.push(ring); if (S.trail.length > ENTRY_LOOKBACK) S.trail.shift(); } else S.trail = [];
+    return;
+  }
   S.calmFrames++;
   if (S.calmFrames >= S.knobs.settle_frames) { S.inMotion = false; landed(g); }
 }
@@ -564,24 +587,40 @@ function landed(g) {
   burst();
 }
 
-// --- direction + the gatekeeper ---------------------------------------------------------
-function decideDirection() {
-  const cam = S.cam, f = S.funciones;
-  if (cam.role === "return") return { record_type: "return", dudosa: false, why: "cámara de regreso" };
-  if (cam.role === "outgoing") return { record_type: "outgoing", dudosa: false, why: "cámara de salida" };
-  const doubt = (why) => ({ record_type: f.merma ? "return" : "outgoing", dudosa: true, why });
-  if (!cam.kitchen_edge) return doubt("cámara sin calibrar");
-  const c = S.entryCounts || { top: 0, bottom: 0, left: 0, right: 0 };
-  const sorted = Object.entries(c).sort((a, b) => b[1] - a[1]);
-  const edge = sorted[0][0], best = sorted[0][1], second = sorted[1][1];
-  if (best === 0 || best < EDGE_MARGIN * second) return doubt("entrada ambigua");
-  if (edge === cam.kitchen_edge) return { record_type: "outgoing", dudosa: false, why: "entró por " + EDGE_ES[edge] + " (cocina)" };
-  if (edge === OPPOSITE[cam.kitchen_edge]) return { record_type: "return", dudosa: false, why: "entró por " + EDGE_ES[edge] + " (restaurante)" };
-  return doubt("entró por un costado (" + EDGE_ES[edge] + ")");
+// --- the side a plate came in from ---------------------------------------------------------
+function bothOn() {
+  const f = S.funciones || {};
+  return Boolean(f.merma && f.presentacion);
 }
 
-function functionOn(record_type) {
-  return record_type === "outgoing" ? Boolean(S.funciones.presentacion) : Boolean(S.funciones.merma);
+// Only an ambas camera of a restaurant with both functions looks at the side; every other plate has one flow.
+function tracksSide() {
+  return bothOn() && Boolean(S.cam) && S.cam.role === "both";
+}
+
+// The side by the picture's own halves: "top", "bottom", "left", "right", both ("top-left": a corner, or a side with
+// its half), or "none" when no half clearly saw the plate cross the border (the middle of a side, a plate set
+// down from above, movement at both ends at once).
+function entrySide() {
+  const c = S.entryCounts || { top: 0, bottom: 0, left: 0, right: 0 };
+  const half = (a, b, an, bn) => (a > 0 && a >= EDGE_MARGIN * b ? an : (b > 0 && b >= EDGE_MARGIN * a ? bn : ""));
+  const v = half(c.top, c.bottom, "top", "bottom"), h = half(c.left, c.right, "left", "right");
+  return v && h ? v + "-" + h : (v || h || "none");
+}
+
+// What the server answered about a plate, in words: its type for the status line, and how it was typed for the log.
+function typeText(data) {
+  if (data.direction_dudosa) return "sin dirección clara: el modelo decide";
+  return data.record_type === "outgoing" ? "emplatado (sale)" : "merma (regresa)";
+}
+
+function whyText(data, side) {
+  if (data.decided_by === "function") return "una sola función";
+  if (data.decided_by === "role") return data.record_type === "outgoing" ? "cámara de salida" : "cámara de regreso";
+  if (data.decided_by === "zone" && SIDE_ES[side]) {
+    return "entró por " + SIDE_ES[side] + (data.record_type === "outgoing" ? " (cocina)" : " (restaurante)");
+  }
+  return SIDE_ES[side] ? "entró por un costado (" + SIDE_ES[side] + ")" : "entrada ambigua";
 }
 
 function grab(canvas, width, quality) {
@@ -621,41 +660,34 @@ async function burst() {
       frames.push(await grab(fullCanvas, video.videoWidth, FULL_QUALITY));
       if (i < S.knobs.burst_frames - 1) await sleep(BURST_GAP_MS);
     }
-    const d = decideDirection();
-    const es = d.record_type === "outgoing" ? "sale" : "regresa";
-    if (!functionOn(d.record_type)) {
-      S.counts.discarded++;
-      byId("n-discarded").textContent = S.counts.discarded;
-      status("descartado: " + es + ", función apagada");
-      log("descartado (" + es + ", " + d.why + "): función apagada, no se envió nada");
-      return;
-    }
+    const side = tracksSide() ? entrySide() : null;   // the server decides the type; the page only says the side
     const form = new FormData();
     frames.forEach((b, i) => form.append("photos", b, "frame" + i + ".jpg"));
     form.append("site", S.site);
     form.append("camera", S.camera);
-    form.append("record_type", d.record_type);
-    if (d.dudosa) form.append("direction_dudosa", "true");
+    if (side) form.append("side", side);
     status("subiendo " + frames.length + " cuadros…");
     const res = await lane("/api/upload_burst", form);
     const data = await bodyOf(res);
     if (!S.running) return;                                   // stopped while the burst traveled
     if (refused(res)) { lostCamera(data.error || ("HTTP " + res.status)); return; }
-    if (res.status === 400 && data.black) {
-      // Section 3.13: the door refuses a burst that is all black (a covered lens): nothing stored, nothing billed.
+    if (res.status === 400 && (data.black || data.uncalibrated)) {
+      // The door refuses a burst that is all black (3.13: a covered lens) and every plate of an ambas camera without
+      // its calibration (3.22): nothing stored, nothing billed. A discard with its reason, never an error.
       S.counts.discarded++;
       byId("n-discarded").textContent = S.counts.discarded;
-      status("descartado: imagen negra (¿algo tapa la cámara?)");
-      log("descartado (" + es + "): la ventanilla rechazó una ráfaga negra, no se guardó nada");
+      status(data.black ? "descartado: imagen negra (¿algo tapa la cámara?)" : "descartado: cámara sin calibrar (no registra nada)");
+      log(data.black ? "descartado: la ventanilla rechazó una ráfaga negra, no se guardó nada"
+        : "descartado: cámara sin calibrar, no se guardó nada");
       return;
     }
     if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
     S.counts.captured++;
     byId("n-captured").textContent = S.counts.captured;
     byId("last-sharp").textContent = data.sharpness;
-    status("✔ plato #" + data.plate_id + " · " + es + " · nitidez " + data.sharpness
-      + (d.dudosa ? " · dirección dudosa (a revisión)" : "") + (data.duplicate ? " · repetido" : ""));
-    log("#" + data.plate_id + " " + es + " · nitidez " + data.sharpness + " · " + d.why + (d.dudosa ? " · DUDOSA" : ""));
+    const tipo = typeText(data);
+    status("✔ plato #" + data.plate_id + " · " + tipo + " · nitidez " + data.sharpness + (data.duplicate ? " · repetido" : ""));
+    log("#" + data.plate_id + " " + tipo + " · nitidez " + data.sharpness + " · " + whyText(data, side));
   } catch (err) {
     status("✘ error: " + err.message);
     log("error al subir: " + err.message);
@@ -721,8 +753,10 @@ function applyLive(data) {
     const roleChanged = data.role !== S.cam.role;
     if (roleChanged || edge !== S.cam.kitchen_edge) {
       S.cam = { role: data.role, source: data.source || S.cam.source, kitchen_edge: edge };
-      log(roleChanged ? "rol nuevo: " + (ROLE_ES[data.role] || data.role)
-        : (edge ? "borde-cocina nuevo: " + EDGE_ES[edge] : "borde-cocina borrado"));
+      if (bothOn()) {   // with one function there are no roles: the change is kept, and nothing is said
+        log(roleChanged ? "rol nuevo: " + (ROLE_ES[data.role] || data.role)
+          : (edge ? "borde-cocina nuevo: " + EDGE_ES[edge] : "borde-cocina borrado"));
+      }
       paintRole();
     }
   }

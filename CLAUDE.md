@@ -102,8 +102,9 @@ laptop Docker 27.1.1 + Compose v2.29.1-desktop.1; server Docker 29.8.0 + Compose
     skips the check of the type it goes to. The checks act only on a v2 prompt's answer: until Section
     3.22 builds them and 3.23 makes v2 the default, the code keeps the Fase 2 behavior (the one-way
     lock; doubt about direction goes to the merma lane WITH direction_dudosa).
-14. The server is the gatekeeper (owner ruling; built in Section 3.22: until then the phone decides, a
-    function-off direction is discarded on the phone and the server refuses a stray one). With both
+14. The server is the gatekeeper (owner ruling; Section 3.22 builds it: since 3.22.2 upload_burst
+    types every camera plate, and since 3.22.3 the phone's page decides nothing and discards nothing
+    by itself; the one call for a plate with no direction arrives with the v2 prompts). With both
     functions on the phone reports only the side a plate came in from, and upload_burst decides its
     type from the camera's role and calibration (the zones; one model call when no direction was seen)
     and refuses what the functions or the calibration do not allow: an ambas camera without its

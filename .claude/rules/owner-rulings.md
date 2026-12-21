@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.2 (HEAD was a1bdaa1, Section 3.22.1).
+- Last update: Section 3.22.3 (HEAD was c7df572, Section 3.22.2).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -148,7 +148,9 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   selectable in Perillas as the way back: choosing it restores the analysis as it was before this rule.
 - ONE function on (3.22): no camera roles, no calibration and no direction step, even on a calibrated camera; every
   plate is the function's and gets its check (owner, 6 Nov). The stored role key stays in config.yaml, ignored; a
-  deploy rewrites no role.
+  deploy rewrites no role. As built (3.22.3): the phone's page shows the function in place of a role (the brief's
+  text 11: the chip «solo merma» and the sign «SOLO MERMA» with merma's icon; the same for emplatado), no arrows,
+  looks at no side and sends none.
 - BOTH functions on (3.22): the roles exist (regreso, salida, ambas). The server decides each plate's type (owner, 10
   Nov: "the server decides; the phone and the Pi only send pictures"): the phone reports only the side a plate came in
   from, and upload_burst decides from the camera's role and calibration at that moment (regreso: merma; salida:
@@ -162,7 +164,19 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   role. The plate keeps how it was typed (capture.decided_by: function, role, zone or none) and the side reported
   (capture.side); the reply gains record_type, decided_by and direction_dudosa. An uncalibrated ambas camera's
   plate gets a 400 that says uncalibrated: never stored, never billed. A burst with no camera (the curl road) is
-  not typed by the server: its own record_type and the function gate, as before.
+  not typed by the server: its own record_type and the function gate, as before. As built (3.22.3, the page's
+  half): captura.js decides no type and sends none, and its function-off discard is gone: the page always sends
+  the burst, and the one the server refuses as uncalibrated is counted on the phone as discarded, with its reason.
+  Only an ambas camera's page with both functions on looks at the side, at the picture's BORDER (its outer 12%):
+  the border's changed pixels in the three samples before an arrival and in the arrival's own sample are counted
+  by halves of the picture (upper or lower, left or right), and a half names the side only when it beats the other
+  by 1.5 (EDGE_MARGIN, the margin the page already had). So the page says where the plate CROSSED INTO the picture,
+  wherever it comes to rest; the middle of a side, a plate no border saw and movement at both ends at once are
+  none. In HQ's simulation (a made-up plate in a simulated phone, and the same rule run as numbers) a plate that
+  crossed a side clearly inside one half always got its zone or, 1 time in 100, no direction, never the wrong
+  zone; the no-direction stretch of a side was about a tenth of it around its middle (wider for a plate that fills
+  most of the picture: at worst from 38% to 61% of the side). Where the division falls on a REAL phone is still
+  to be seen, at 3.22's server hand test: the page's log names the side of every plate.
 - The zones of a calibrated ambas camera (owner, 1 Dec; 3.22): the kitchen zone is the kitchen edge plus the kitchen
   half of each side; the restaurant zone, the opposite edge plus the restaurant half of each side; a corner belongs to
   its zone (HQ's reading). From the kitchen zone a plate is emplatado, from the restaurant zone merma, then its
@@ -267,7 +281,8 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   its bot message are seen at 3.23's deploy). Reason: in mantenimiento the bot writes the new version down and tells
   nobody, so that update's message is gone for good. Three stale lines stay as they are until their file is next
   written whole, never by a block of their own: the query name UNNAME_COST_OF_SITE, the factory config.yaml's
-  comment on sharpness_cooldown_min, and the last sentence of audit()'s docstring (cuartel, 16 Dec).
+  comment on sharpness_cooldown_min, and the last sentence of audit()'s docstring (cuartel, 16 Dec). A fourth
+  waits the same way since 3.22.3: captura.html's style .arrow.off, which no code uses any more.
 - What it amends, each from its section: this file's 3.11 (the alerts), 3.12 (the push reply), 3.13 (the confianza
   count), 3.13.2 (a request's 10 minutes), 3.14 (Gasto), 3.15 (the double confirm), 3.20.1 (the auditor's lines), and
   CLAUDE.md's hard rules 13 and 14. It wins over these SPEC lines: a role on every camera (Crear restaurante, Cámaras
