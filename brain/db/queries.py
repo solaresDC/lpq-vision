@@ -1447,6 +1447,46 @@ WHERE d.id = r.id AND r.acumulado > %(tope)s
 RETURNING d.photo_path, d.bytes
 """
 
+# The machine room's section (Section 3.22.9). A view: site NULL = every restaurant's photos.
+DESCARTADOS_RESUMEN = """
+SELECT COUNT(*) AS fotos, COALESCE(SUM(bytes), 0) AS bytes, COALESCE(MAX(id), 0) AS ultima,
+  COUNT(*) FILTER (WHERE borrar_at IS NULL) AS sin_fecha, MAX(borrar_at) AS se_borran
+FROM chequeo_descartados
+WHERE %(site)s::text IS NULL OR site = %(site)s
+"""
+DESCARTADOS_LISTA = """
+SELECT id, site, camera, ts, motivo, respuesta
+FROM chequeo_descartados
+WHERE %(site)s::text IS NULL OR site = %(site)s
+ORDER BY id DESC LIMIT %(limit)s
+"""
+SELECT_DESCARTADO_FOTO = "SELECT photo_path FROM chequeo_descartados WHERE id = %(id)s"
+DELETE_DESCARTADO = "DELETE FROM chequeo_descartados WHERE id = %(id)s RETURNING site, photo_path, bytes"
+DELETE_DESCARTADOS_VISTA = """
+DELETE FROM chequeo_descartados
+WHERE id <= %(hasta)s AND (%(site)s::text IS NULL OR site = %(site)s)
+RETURNING photo_path, bytes
+"""
+
+# The counter (owner, 6 Nov), for ONE restaurant from its local day %(since)s on (tz: its timezone name): per local
+# day, the plates still stored and, among them, the dudosas: the three kinds that wait (no direction and the one
+# call did not settle it; a «dudosa del modelo»; an «emplatado que parece comido»). The vanished ones are
+# chequeo_contador's.
+CONTADOR_PLATOS = """
+SELECT (ts AT TIME ZONE %(tz)s)::date AS day, COUNT(*) AS platos,
+  COUNT(*) FILTER (WHERE
+    (capture->>'direction_dudosa' = 'true' AND COALESCE(validator->>'chequeo', '') NOT IN ('merma', 'emplatado'))
+    OR validator->>'chequeo' IN ('duda', 'duda_merma', 'duda_emplatado')
+    OR presentation->'flags' @> '["no_parece_recien_emplatado"]'::jsonb
+  ) AS dudosas
+FROM plates
+WHERE site = %(site)s AND ts >= (%(since)s::date::timestamp AT TIME ZONE %(tz)s)
+GROUP BY 1
+"""
+CONTADOR_DESAPARECIDOS = """
+SELECT day, SUM(n) AS n FROM chequeo_contador WHERE site = %(site)s AND day >= %(since)s GROUP BY day
+"""
+
 
 # --------------------------------------------------------------------- spend (Fase 3, SPEC 1.5; Section 3.21): the gasto
 

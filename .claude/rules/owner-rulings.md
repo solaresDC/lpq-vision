@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.8 (HEAD was 4880799, Section 3.22.7).
+- Last update: Section 3.22.9 (HEAD was 0556a91, Section 3.22.8).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -244,8 +244,14 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   transaction, the worker keeps the photo under <site>/descartados/ and the model's answer in the table
   chequeo_descartados when the plate's restaurant has the switch on. The worker's hourly sweep runs the store's
   clock: a photo gets its deletion day (14 days later) when its restaurant's switch is off and loses it when it is
-  on again; photos that leave by their days or by the 1 GB cap leave a bitácora row (descartados.purge). Still to
-  build: the machine room's screen, the api's timer that turns the switch off at its moment, the bot's two
+  on again; photos that leave by their days or by the 1 GB cap leave a bitácora row (descartados.purge). As built
+  (3.22.9; api/admin_descartados.py, mounted by the machine room): the section's endpoints, for the global view
+  or one restaurant. Prender (hours 1 to 168, 24 when none is given), Apagar ahora and Volver al global are the
+  room's double confirm with its diff and leave their bitácora row (descartados.on, descartados.off,
+  descartados.heredar); the store's clock runs right after, so the photos' deletion days follow the switch at
+  once. The counter and the photo box follow the view. Deleting one photo or all of the view happens at once,
+  with no confirm, and each delete leaves its bitácora row (descartados.borrar, descartados.borrar_todas).
+  Still to build: the room's page for it, the api's timer that turns a switch off at its moment, the bot's two
   messages, and Eliminar restaurante taking a restaurant's counter rows and kept photos.
 - What counts (3.23): a normal plate counts at once. A «dirección dudosa» and a «dudosa del modelo» stay out of every
   total, the confianza count included, until a person decides in Review or the machine room counts their kind; the
@@ -339,6 +345,15 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   while the global is on; a photo's 14 days count from the moment its restaurant's switch is off and start again
   if it is turned on and off again; "the model's answer" kept is the dish, the leftovers or the grade, the
   check's word, the model and the prompt's version.
+  In 3.22.9: the counter lists the local days of the last 14 that saw a plate, the newest first, each restaurant
+  by its own days; «Platos vistos» is the plates of that day still stored (the papelera's included) plus the
+  ones the check made vanish, so a plate deleted for good later leaves that day's count; «Dudosas que llegaron»
+  is the stored plates of that day of the three kinds that wait; «Vencieron sin revisar» is 0 until 3.23 builds
+  that expiry. Beside each photo goes the model's verdict («No es merma» or «No es un plato»), what it saw and
+  the model and prompt that answered: the model writes no reason today. The box lists the newest 24 photos and
+  more when asked; deleting all deletes the view's photos up to the newest one the page had read. The section
+  is no knob of the registry (its switch is a clock, not a value): Perillas and Constantes do not list it. A
+  switch whose moment passed reads apagado even before the timer cleans its line.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

@@ -78,6 +78,8 @@ Moneda = Literal["MXN", "CAD"]   # the currencies the gasto can also show its mo
 FRAME_POLL_S_DEFAULT = 5          # push cadence when capture.frame_poll_s is absent (the knob's factory default)
 RAW_LOG_AUTO_OFF_HOURS = 24       # default life of the forensic river when switched on from the mostrador
 DESCARTADOS_APAGADO = "apagado"   # sites.<site>.descartados: that restaurant's own switch, off (Section 3.22)
+DESCARTADOS_HORAS_DEFAULT = 24   # «Prender» with no hours typed (owner, 6 Nov: like the Registro forense's)
+DESCARTADOS_HORAS_MAX = 168   # a switch stays on 7 days at most (owner, 6 Nov)
 WORKER_SCALE_MAX = 4              # the butler's `scale worker <1..4>` ceiling
 DEFAULT_TIMEZONE = "America/Mexico_City"
 MACHINE_USER = "cuarto"           # the reserved users row whose hash IS the machine floor
@@ -935,6 +937,30 @@ class KnobNameRequest(_Body):
 class RawLoggingRequest(_Body):
     on: bool
     hours: int | None = Field(default=None, ge=1, le=720)   # absent = RAW_LOG_AUTO_OFF_HOURS
+
+
+class DescartadosSwitchRequest(_Body):
+    """The machine room's «Descartados por el chequeo» (Section 3.22): ONE change of a switch. site absent = the
+    global one; horas goes with prender (absent = DESCARTADOS_HORAS_DEFAULT)."""
+
+    cambio: Literal["prender", "apagar", "heredar"]
+    site: str | None = Field(default=None, max_length=64)
+    horas: int | None = Field(default=None, ge=1, le=DESCARTADOS_HORAS_MAX)
+
+
+class DescartadosBorrarRequest(_Body):
+    """Kept photos to delete: ONE by its id, or every one of the view (site absent = all the restaurants) up to
+    the newest one the page had read (hasta)."""
+
+    id: int | None = Field(default=None, ge=1)
+    hasta: int | None = Field(default=None, ge=1)
+    site: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def _one_of_two(self) -> DescartadosBorrarRequest:
+        if (self.id is None) == (self.hasta is None):
+            raise ValueError("id (una foto) o hasta (todas las de la vista): uno de los dos")
+        return self
 
 
 def _chat_value(value: Any) -> Any:

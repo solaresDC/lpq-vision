@@ -19,6 +19,9 @@ GET  /api/admin/logs                   the log files the viewer can open
 GET  /api/admin/logs/stream?archivo=   the live viewer, SSE's one home: the last LOG_TAIL_LINES lines, then every new
                                        one, until the grant ends
 
+«Descartados por el chequeo» (Section 3.22) is a section of this room with its own module,
+api/admin_descartados.py: this module mounts its router, so its endpoints need the open room too.
+
 The butler (SPEC 1.7) is a host service deaf to every network: one plain text line through its unix-socket mailbox
 BUTLER_SOCKET, one line back ("ok <id>" or "rechazado: <motivo>"). Its vocabulary is closed (reboot, scale worker
 1..4, restart fastapi|worker|bot) and this module builds no other line. A connect that sends nothing is its
@@ -58,6 +61,7 @@ from psycopg.types.json import Jsonb
 from pydantic import ValidationError
 
 from api import admin as hub
+from api import admin_descartados
 from api import config_writer as cw
 from api import routes as lane
 from api.admin import FLOOR_MAQUINAS, propose, require_machine
@@ -82,6 +86,7 @@ from brain.validator.models import (
 log = logging.getLogger("lpq.api.admin_machine")
 
 router = APIRouter()
+router.include_router(admin_descartados.router)   # «Descartados por el chequeo»: a section of this room
 
 # --- named constants (SPEC section 4) -------------------------------------------------
 BUTLER_SOCKET = "/run/lpq-butler/butler.sock"   # the butler's mailbox, bind-mounted into fastapi only (from 3.16)
