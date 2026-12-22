@@ -298,6 +298,7 @@ class AlertsConfig(BaseModel):
     black_luma_max: float = Field(default=12.0, gt=0, le=255)      # F3: mean brightness under which a frame is black
     black_timer_s: int = Field(default=120, ge=1, le=86400)        # F3: seconds of black inside the horario
     silent_site_min: int = Field(default=5, ge=1, le=1440)         # F3: minutes without frames inside the horario
+    calibration_min: int = Field(default=5, ge=1, le=1440)   # 3.22: minutes between two warnings of an uncalibrated ambas camera
 
 
 class VideoAlignConfig(BaseModel):

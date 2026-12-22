@@ -132,6 +132,11 @@ REGISTRY: tuple[Knob, ...] = (
     _k("alerts.silent_site_min", "int", "alertas",
        "Minutos sin recibir imagen, dentro del horario, antes de avisar que el sitio está callado.",
        "5", "5 min: tolera un parpadeo del WiFi, no un teléfono apagado.", minimum=1, maximum=240, per_site=True),
+    _k("alerts.calibration_min", "int", "alertas",
+       "Cada cuántos minutos el bot repite que una cámara ambas sin calibrar no registra nada (con merma y emplatado "
+       "prendidos).",
+       "5", "5 min: insiste hasta que alguien la calibre en Cámara (modo alineación).",
+       minimum=1, maximum=1440, per_site=True),
     # --- mostrador: horario, papelera, forensic river ---
     _k("horario", "horario", "horario",
        "Horario de servicio: fuera de él la noche es negra y el bot no grita. Si el cierre es antes de la apertura, cierra al día siguiente.",

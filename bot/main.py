@@ -17,7 +17,9 @@ messages to send. The vigilantes judge each site in its own timezone and horario
 one-day changes included): 📵 a camera with no frames, counted from the later of its last frame (the api's boot
 standing in when it has none) and the opening; 🕶️ a covered camera (black_for_s, which the api measures to the
 LAST frame); the dirty lens; the alignment notices. A Pi camera's 📵 says a phone can take its place with the
-camera's link (Section 3.13.2). Nothing judges a site in mantenimiento. Machine families: the backlog, the
+camera's link (Section 3.13.2). An ambas camera that has no calibration while both functions are on records nothing:
+its group is told at once and again every alerts.calibration_min, inside the hours (Section 3.22). Nothing judges a
+site in mantenimiento. Machine families: the backlog, the
 failures (a cursor on finished_at: a retried job's second failure is announced too), the silent worker ("cola en
 pausa" while the queue is paused), the ventanilla and the forensic river. A read-only cursor over the bitácora
 (its last BITACORA_LOOKBACK ids read again each round, so a row committed late is still announced once)
@@ -53,7 +55,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from brain.adapter import raw_log
 from brain.db import queries as q
-from brain.validator import knobs, pagina, textos
+from brain.validator import knobs, lado, pagina, textos
 from brain.validator.models import Config, HorarioConfig, load_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -515,6 +517,7 @@ class BotState:
     black_last: dict[tuple[str, str], datetime] = field(default_factory=dict)
     silent: set[tuple[str, str]] = field(default_factory=set)
     silent_last: dict[tuple[str, str], datetime] = field(default_factory=dict)   # when its silence last rang
+    calib_last: dict[tuple[str, str], datetime] = field(default_factory=dict)   # when it was last told it has no calibration (3.22)
     align_active: dict[tuple[str, str], bool] = field(default_factory=dict)
     ended: set[tuple[str, str]] = field(default_factory=set)    # later closes whose end was handled
     raw_log_first_seen: datetime | None = None
@@ -719,6 +722,41 @@ def rule_black(state: BotState, judged: Iterable[CamJudge], now: datetime) -> li
     return out
 
 
+def rule_calibration(state: BotState, cfg: Config, now: datetime, inside: Mapping[str, bool], told: Iterable[Any] = ()) -> list[Msg]:
+    """The calibration warning (Section 3.22; owner, 10 and 11 Nov): an ambas camera without its borde-cocina, with
+    both functions on, records nothing. Its restaurant's chat is told when the bot first sees it so, and again every
+    alerts.calibration_min (its own knob, that site's value) until it is calibrated. Judged from the config alone.
+    inside: the sites judged this round (never one in mantenimiento) and whether each is inside its hours now; outside
+    them nothing is sent. told: the (site, camera) pairs whose relevo message of this round already said it
+    (relevo_sin_calibrar): that message is their first warning, so the next one comes one wait later. A camera that
+    no longer needs its calibration (calibrated, removed, one function, mantenimiento) loses its mark: the next time
+    it needs it, it is told at once."""
+    out: list[Msg] = []
+    needing: set[tuple[str, str]] = set()
+    said = set(told)
+    for site, is_inside in inside.items():
+        site_cfg = cfg.sites.get(site)
+        if site_cfg is None:
+            continue
+        every = timedelta(minutes=max(1, knobs.effective(cfg, "alerts.calibration_min", site)))
+        for camera, cam in site_cfg.cameras.items():
+            if not lado.needs_calibration(site_cfg.funciones, cam):
+                continue
+            key = (site, camera)
+            needing.add(key)
+            if key in said:
+                state.calib_last[key] = now
+                continue
+            last = state.calib_last.get(key)
+            if not is_inside or (last is not None and now - last < every):
+                continue
+            state.calib_last[key] = now
+            out.append(Msg("camara_sin_calibrar", {"sitio": site, "camara": camera}, site=site))
+    for key in [k for k in state.calib_last if k not in needing]:
+        del state.calib_last[key]
+    return out
+
+
 def rule_extension_end(state: BotState, nights: Mapping[str, tuple[HorarioConfig, ZoneInfo, list[dict[str, Any]]]],
                        now: datetime, announce: bool = True) -> list[Msg]:
     """🟢 once when a night that closes LATER than its regular close (/extender, or a later close by a one-day
@@ -773,7 +811,13 @@ def rule_bitacora(rows: Iterable[Mapping[str, Any]], cfg: Config, now: datetime)
             fuente = FUENTES.get(source, source)
             if source == "phone" and detail.get("road") == "enlace":
                 fuente = "teléfono de emergencia"
-            out.append(Msg("relevo", {"sitio": detail.get("site"), "camara": detail.get("camera"), "fuente": fuente},
+            # Section 3.22: a relevo that erased the calibration of an ambas camera while both functions are on says
+            # so in place of the usual message: the camera records nothing until it is recalibrated.
+            site_cfg = cfg.sites.get(detail.get("site"))
+            cam_cfg = site_cfg.cameras.get(detail.get("camera")) if site_cfg is not None else None
+            sin = cam_cfg is not None and lado.needs_calibration(site_cfg.funciones, cam_cfg)
+            clave = "relevo_sin_calibrar" if detail.get("calibracion_borrada") and sin else "relevo"
+            out.append(Msg(clave, {"sitio": detail.get("site"), "camara": detail.get("camera"), "fuente": fuente},
                            site=detail.get("site")))
         elif action == "telefono.pide" and detail.get("aviso", True):    # aviso false: the same phone asked again soon
             out.append(Msg("telefono_pide", {"sitio": detail.get("site"), "camara": detail.get("camera"),
@@ -1233,6 +1277,11 @@ class Bot:
             messages += rule_backlog(state, db, cfg, now)
             messages += rule_silent_worker(state, db, cfg, now)
             messages += rule_lens(state, db, cfg, now, judged_sites)
+            # Section 3.22: the ambas cameras still without their calibration, judged from the config alone. A
+            # relevo's message of this round that already said it counts as that camera's first warning.
+            told = [(m.site, m.values.get("camara")) for m in messages if m.key == "relevo_sin_calibrar"]
+            dentro = {site: hoy_de(now, *nights[site])[1] for site in judged_sites}
+            messages += rule_calibration(state, cfg, now, dentro, told)
             if api.ok:
                 judged = self.judge(cfg, db, api, now, judged_sites)
                 messages += rule_silent_site(state, judged, now)

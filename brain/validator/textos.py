@@ -132,6 +132,15 @@ CATALOG: tuple[Texto, ...] = (
        "🟢 Alineación terminada en {sitio}/{camara}: la captura despertó.", **_SC),
     _t("relevo", "site", "Cuando una cámara cambia de fuente (relevo): el admin acepta un teléfono en ella, o vuelve a su Pi.",
        "🟢 {sitio}/{camara} cambió de fuente (ahora: {fuente}).", **_SC, fuente="teléfono de emergencia"),
+    _t("relevo_sin_calibrar", "site", "En lugar del aviso anterior, cuando el relevo borra la calibración "
+       "(borde-cocina) de una cámara ambas con merma y emplatado prendidos.",
+       "🟡 {sitio}/{camara} cambió de fuente (ahora: {fuente}) y perdió su calibración: no registra nada hasta que "
+       "la recalibren en Cámara (modo alineación).", **_SC, fuente="teléfono de emergencia"),
+    _t("camara_sin_calibrar", "site", "Dentro del horario de servicio, cuando una cámara ambas no tiene su "
+       "calibración (borde-cocina) con merma y emplatado prendidos. Se repite cada alerts.calibration_min hasta que "
+       "la calibren.",
+       "📐 La cámara {sitio}/{camara} no registra ningún plato: le falta su calibración (borde-cocina). El gerente "
+       "la calibra en Cámara, modo alineación (unos 30 segundos).", **_SC),
     _t("telefono_pide", "site", "Cuando un teléfono abre el enlace de una cámara y pide ser esa cámara. El mismo "
        "teléfono que pide otra vez en 10 min no se repite, salvo que su pedido anterior ya se haya contestado o lo "
        "hayan sacado.",

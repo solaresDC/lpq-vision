@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.4 (HEAD was f3bd6a2, Section 3.22.3).
+- Last update: Section 3.22.5 (HEAD was fbe8c65, Section 3.22.4).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -198,7 +198,14 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   relevo's message says it lost its calibration, and the bot repeats it about every alerts.calibration_min (5 minutes;
   its own knob) inside the site's hours. A phone that replaces a phone keeps the calibration. As built (3.22.4): the
   Auditor's line is text 7, the camera's line in Sitios y cuentas text 5, the two relevo confirms carry text 6
-  (only with both functions on), and /camara's status line says text 10.
+  (only with both functions on), and /camara's status line says text 10. As built (3.22.5): the bot's warning is
+  its message camara_sin_calibrar (text 37), judged from config.yaml alone at every round: it goes to the restaurant's
+  chat when the bot first sees the camera so, and again every alerts.calibration_min (text 35: a knob of Perillas'
+  alertas group, global or per restaurant, 5 by default; the key is absent from config.yaml until someone saves it),
+  only inside the hours and never in mantenimiento, as the owner's drawing of text 35 shows (minutes 0, 5, 10, 15).
+  It stops by itself when the camera is calibrated, removed or left with one function. A relevo that erased the
+  calibration is announced with relevo_sin_calibrar (text 38) in place of relevo, read from the bitácora row's
+  calibracion_borrada and from the config at that round; a relevo that erased none keeps the usual message.
 - The counter and «Descartados por el chequeo» (machine room, the admin's; 3.22). The counter: per day, global or per
   restaurant, how many plates the check made vanish and their share of the plates seen, with the dudosas that came in
   and how many expired unreviewed. The switch: turned on by hand, it turns off by itself (24 h by default, at most 7
@@ -280,6 +287,10 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   In 3.22.4: with one function a camera's line shows only its source, and a repeated camera name is refused with
   «Ya hay una cámara X en SITIO.» (without the words about its role); /camara's status line speaks of calibration
   only for an ambas camera (a regreso or salida camera no longer says «sin calibrar»); the division line's look.
+  In 3.22.5: the «cuándo» lines of camara_sin_calibrar and relevo_sin_calibrar in Voz del bot; the limits of
+  alerts.calibration_min (1 to 1440 minutes); after a relevo's message that says the calibration was lost, the
+  first warning comes one wait later (that message already said it); after a bot restart, or when a restaurant
+  leaves mantenimiento, a camera still without its calibration is told at once.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries
