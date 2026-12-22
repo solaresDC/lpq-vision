@@ -39,6 +39,8 @@ from pydantic import (
     model_validator,
 )
 
+from brain.validator import chequeo as chk
+
 # The compose bind mount ./config:/app/config is the ONE place config lives inside a
 # container, laptop and VPS alike. Named once here; every other module imports these.
 CONFIG_DIR = Path("/app/config")
@@ -1230,6 +1232,14 @@ class LLMResponse(BaseModel):
     dish: str = Field(min_length=1)
     leftovers: dict[str, int]
     confidence: Confidence
+    # Section 3.22 (the capture rule): the check's ONE field beside the sealed shape. A v1 answer has none (None);
+    # a word nobody defined is read as "duda" (brain/validator/chequeo.py).
+    chequeo: str | None = None
+
+    @field_validator("chequeo", mode="before")
+    @classmethod
+    def _known_chequeo(cls, value: Any) -> Any:
+        return chk.normalize(value, chk.MERMA_SHAPE)
 
     @field_validator("dish", mode="before")
     @classmethod
@@ -1265,6 +1275,13 @@ class PresentationResponse(BaseModel):
     passed: bool = Field(alias="pass")
     issues: list[str] = Field(default_factory=list)
     flags: list[str] = Field(default_factory=list)
+    # Section 3.22: the check's ONE field beside this shape (None in a v1 answer; an unknown word is "duda").
+    chequeo: str | None = None
+
+    @field_validator("chequeo", mode="before")
+    @classmethod
+    def _known_chequeo(cls, value: Any) -> Any:
+        return chk.normalize(value, chk.EMPLATADO_SHAPE)
 
     @field_validator("dish", mode="before")
     @classmethod
@@ -1282,6 +1299,11 @@ class PresentationResponse(BaseModel):
 
     @model_validator(mode="after")
     def _recompute_pass_and_lock(self) -> "PresentationResponse":
+        # Section 3.22: the check's sure "no" IS the one-way lock, whichever of the two the model wrote: one truth.
+        if self.chequeo == chk.NO_EMPLATADO and PRESENTATION_FLAG_NOT_FRESH not in self.flags:
+            self.flags = [*self.flags, PRESENTATION_FLAG_NOT_FRESH]
+        if PRESENTATION_FLAG_NOT_FRESH in self.flags and self.chequeo is not None:
+            self.chequeo = chk.NO_EMPLATADO
         if PRESENTATION_FLAG_NOT_FRESH in self.flags:
             self.score = 0
             self.passed = False

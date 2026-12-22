@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.5 (HEAD was fbe8c65, Section 3.22.4).
+- Last update: Section 3.22.6 (HEAD was e5c1261, Section 3.22.5).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -142,7 +142,18 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   Merma: sure it came back after eating, it is analyzed and counts; sure it did not, it vanishes as above; cannot
   tell, it is a «dudosa del modelo». Emplatado keeps its lock (a plate that looks eaten is kept in Review flagged
   no_parece_recien_emplatado: the kind «Emplatado que parece comido») and gains cannot tell (a «dudosa del modelo»).
-  The model will make some mistakes, and a full untouched return can be lost: accepted (owner, 6 Nov).
+  The model will make some mistakes, and a full untouched return can be lost: accepted (owner, 6 Nov). As built
+  (3.22.6: the files and the answer's field; the worker's outcomes come with their own part): three new prompt
+  files beside the v1 ones in config/prompts: prompt_sonnet_v2.txt (merma), prompt_presentation_v2.txt (emplatado)
+  and prompt_sin_direccion_v1.txt (the no-direction call; its prefix belongs to no lane, so no selector lists it).
+  Each asks, before its analysis, whether the photo shows a plate of food, and then the check. The answer is ONE
+  field beside the sealed shape, "chequeo" (brain/validator/chequeo.py): merma, no_es_merma, duda or no_es_plato
+  in the merma lane; emplatado, no_es_emplatado (the lock: it always carries the flag too), duda or no_es_plato in
+  the emplatado lane; merma, emplatado, duda_merma, duda_emplatado or no_es_plato in the no-direction call, whose
+  answer comes in the shape of the type the model chose (brain/validator/sin_direccion.py reads it). A v1 answer
+  has no such field and nothing new happens; a word nobody defined is read as duda, so it never makes a plate
+  vanish or count. Perillas' two selectors list the v2 files from now on, with v1 still chosen; nothing acts on
+  the field yet.
 - Go-live: the checks act only on the answer of a v2 prompt. 3.22 ships the v2 files with v1 still the default; the
   bake-off runs before go-live and is a gate, not optional; 3.23 makes v2 the default on the owner's go. v1 stays
   selectable in Perillas as the way back: choosing it restores the analysis as it was before this rule.
@@ -291,6 +302,10 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   alerts.calibration_min (1 to 1440 minutes); after a relevo's message that says the calibration was lost, the
   first warning comes one wait later (that message already said it); after a bot restart, or when a restaurant
   leaves mantenimiento, a camera still without its calibration is told at once.
+  In 3.22.6: the wording of the three prompts (instructions to the model, in Spanish, never shown on a screen),
+  and inside them: a plate with only a little missing is merma; an empty plate that was used is merma with
+  everything at 0; a badly plated dish is still emplatado (it is graded, not locked); "duda" is the exception,
+  not the easy way out. The field's name "chequeo" and its words.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries
