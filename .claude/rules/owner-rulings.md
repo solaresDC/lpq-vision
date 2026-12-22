@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.7 (HEAD was bf43951, Section 3.22.6).
+- Last update: Section 3.22.8 (HEAD was 4880799, Section 3.22.7).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -237,8 +237,16 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   switch turns off, under one 1 GB cap (the oldest go first). They are not plates: «Descargar todo» does not carry
   them, and a restaurant's erase deletes its ones. As built (3.22.7, the counter's numbers only): the table
   chequeo_contador (the restaurant's own day of the plate, restaurant, lane, the check's word, how many); the
-  worker adds 1 inside the vanish's own transaction. The counter's screen, the switch and its photos are the next
-  part's, and so is a restaurant's erase deleting its counter rows.
+  worker adds 1 inside the vanish's own transaction. As built (3.22.8; brain/db/descartados.py): the switch is ONE
+  config key, descartados, at two levels: the global one holds the moment it turns off by itself (absent = off); a
+  restaurant's own line holds its own moment, or the word apagado (it keeps nothing even while the global is on),
+  and absent means it follows the global; a moment already past counts as off. At the vanish, inside its
+  transaction, the worker keeps the photo under <site>/descartados/ and the model's answer in the table
+  chequeo_descartados when the plate's restaurant has the switch on. The worker's hourly sweep runs the store's
+  clock: a photo gets its deletion day (14 days later) when its restaurant's switch is off and loses it when it is
+  on again; photos that leave by their days or by the 1 GB cap leave a bitácora row (descartados.purge). Still to
+  build: the machine room's screen, the api's timer that turns the switch off at its moment, the bot's two
+  messages, and Eliminar restaurante taking a restaurant's counter rows and kept photos.
 - What counts (3.23): a normal plate counts at once. A «dirección dudosa» and a «dudosa del modelo» stay out of every
   total, the confianza count included, until a person decides in Review or the machine room counts their kind; the
   dirección-dudosa plates stored before the change leave the totals the day 3.23 goes live (owner, 9 Nov). An
@@ -326,6 +334,11 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   screen shows their sum); an answer to the no-direction call that cannot be read twice keeps the Fase 2 row
   (desconocido, flagged, still a dirección dudosa); the no-direction call follows the MERMA lane's chosen
   prompt.
+  In 3.22.8: a restaurant's own switch can also be OFF while the global is on (the cascade: its own value wins);
+  that word is deleted when the global turns off, and its own switch that ends by its clock stays apagado only
+  while the global is on; a photo's 14 days count from the moment its restaurant's switch is off and start again
+  if it is turned on and off again; "the model's answer" kept is the dish, the leftovers or the grade, the
+  check's word, the model and the prompt's version.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

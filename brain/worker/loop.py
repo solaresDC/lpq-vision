@@ -26,7 +26,9 @@ Section 3.22 (the capture rule; owner, 6 and 10 Nov 2026): a v2 prompt's answer 
 plate's validator keeps it, and the worker acts on it; a v1 answer carries none and nothing here changes. A photo
 with no plate of food, and in the merma lane a plate the model is sure did not come back from a table, VANISH
 (vanish): the job's cost stays as a number, +1 on the counter, and the job and the plate's row leave in ONE
-transaction; the photo goes after. A cannot-tell is a dudosa by its word alone. A plate that showed no direction,
+transaction; the photo goes after, and while «Descartados por el chequeo» is on for the plate's restaurant its photo
+and the model's answer are kept in that switch's store (brain/db/descartados.py; the hourly sweep runs the store's
+clock). A cannot-tell is a dudosa by its word alone. A plate that showed no direction,
 with both functions on and a merma prompt that asks for the check, gets ONE call that decides what it is
 (analyze_no_direction): merma is written as merma; emplatado re-types the plate and writes its grade.
 """
@@ -40,7 +42,7 @@ import signal
 import socket
 import time
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +52,7 @@ from pydantic import ValidationError
 
 from brain.adapter import llm, raw_log
 from brain.capture.backends import PHOTO_ROOT, unlink_plate_photo
-from brain.db import gasto
+from brain.db import descartados, gasto
 from brain.db import queries as q
 from brain.db.migrations import REVIEW_UNREVIEWED
 from brain.validator import chequeo as chk
@@ -337,31 +339,63 @@ def analyze_no_direction(
     )
 
 
-def vanish(job_id: int, plate_id: int, usage: dict[str, int], model: str, word: str, cfg: Config) -> bool:
+def _respuesta_of(result: Analysis | PresentationAnalysis) -> dict[str, Any]:
+    """The model's answer as «Descartados por el chequeo» keeps it beside the photo of a plate that vanished."""
+    answer = result.answer
+    if isinstance(result, PresentationAnalysis):
+        body: dict[str, Any] = {
+            "dish": answer.dish, "presentation": answer.presentation_json(), "validator": result.validator,
+        }
+    else:
+        body = {
+            "dish": answer.dish, "leftovers": answer.leftovers, "confidence": answer.confidence,
+            "validator": answer.validator_json(),
+        }
+    return {**body, "model": result.model, "prompt_version": result.prompt_version, "calls": result.calls}
+
+
+def vanish(
+    job_id: int, plate_id: int, usage: dict[str, int], model: str, word: str, cfg: Config,
+    respuesta: dict[str, Any] | None = None,
+) -> bool:
     """The check's sure no (Section 3.22; owner, 6 and 10 Nov): the plate leaves. ONE transaction: the job is
     finished with its usage (so its cost can be kept), that cost goes to gasto_guardado as a plate deleted by the
     system, +1 on the counter (the restaurant's own day of the plate, its lane, the check's word), and the plate's
-    jobs and its row are deleted. The photo goes after the rows, through the one delete guard.
+    jobs and its row are deleted. The photo goes after the rows, through the one delete guard. While «Descartados
+    por el chequeo» is on for the plate's restaurant, the store keeps its own name for the photo, with the model's
+    answer (respuesta), written in this same transaction; then the cap is checked.
     False, and nothing changes, when the plate is not the model's to delete: a person already decided on it
     (verified, not a plate, in the papelera), its restaurant is in its wait to be erased, or it is already gone.
     The caller then writes the row as always."""
-    with q.connect() as conn, conn.transaction():
-        plate = conn.execute(q.LOCK_PLATE_TO_VANISH, {"id": plate_id}).fetchone()
-        if plate is None or plate["review_status"] != REVIEW_UNREVIEWED or plate["eliminado_at"] is not None:
-            return False
-        conn.execute(q.MARK_JOB_DONE_WITH_USAGE, {"job_id": job_id, "usage": Jsonb(usage)})
-        conn.execute(q.SET_PLATE_MODEL, {"id": plate_id, "model": model})
-        gasto.keep_cost(conn, cfg, [plate_id], gasto.TIPO_SISTEMA)
-        conn.execute(q.COUNT_VANISHED, {
-            "ts": plate["ts"], "tz": knobs.timezone_of(cfg, plate["site"]), "site": plate["site"],
-            "tipo": plate["record_type"], "motivo": word,
-        })
-        conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": [plate_id]})
-        conn.execute(q.DELETE_PLATE, {"id": plate_id})
+    kept: str | None = None
+    try:
+        with q.connect() as conn, conn.transaction():
+            plate = conn.execute(q.LOCK_PLATE_TO_VANISH, {"id": plate_id}).fetchone()
+            if plate is None or plate["review_status"] != REVIEW_UNREVIEWED or plate["eliminado_at"] is not None:
+                return False
+            conn.execute(q.MARK_JOB_DONE_WITH_USAGE, {"job_id": job_id, "usage": Jsonb(usage)})
+            conn.execute(q.SET_PLATE_MODEL, {"id": plate_id, "model": model})
+            gasto.keep_cost(conn, cfg, [plate_id], gasto.TIPO_SISTEMA)
+            conn.execute(q.COUNT_VANISHED, {
+                "ts": plate["ts"], "tz": knobs.timezone_of(cfg, plate["site"]), "site": plate["site"],
+                "tipo": plate["record_type"], "motivo": word,
+            })
+            kept = descartados.guardar(conn, cfg, plate, word, respuesta or {}, datetime.now(timezone.utc))
+            conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": [plate_id]})
+            conn.execute(q.DELETE_PLATE, {"id": plate_id})
+    except Exception:
+        if kept is not None:
+            unlink_plate_photo(kept)   # the store's row never landed: its name for the photo goes too
+        raise
     unlink_plate_photo(plate["photo_path"])   # reference/ and any path outside the root are refused
+    if kept is not None:
+        try:
+            descartados.recortar()   # the cap: the oldest photos leave first
+        except Exception:
+            log.exception("descartados: the cap was not checked; the hourly sweep checks it")
     log.info(
-        "vanished job=%d plate=%d site=%s lane=%s check=%s model=%s usage=%s",
-        job_id, plate_id, plate["site"], plate["record_type"], word, model, usage,
+        "vanished job=%d plate=%d site=%s lane=%s check=%s model=%s kept=%s usage=%s",
+        job_id, plate_id, plate["site"], plate["record_type"], word, model, bool(kept), usage,
     )
     return True
 
@@ -375,7 +409,7 @@ def settled(job_id: int, plate_id: int, result: Analysis | PresentationAnalysis,
         word, vanishes = result.validator.get("chequeo"), EMPLATADO_VANISHES
     else:
         word, vanishes = result.answer.chequeo, MERMA_VANISHES
-    if word in vanishes and vanish(job_id, plate_id, result.usage, result.model, word, cfg):
+    if word in vanishes and vanish(job_id, plate_id, result.usage, result.model, word, cfg, _respuesta_of(result)):
         _SPENT.clear()
         return True
     if isinstance(result, PresentationAnalysis) and result.retype:
@@ -690,6 +724,10 @@ def sweep(cfg: Config, own_log: Path | None) -> None:
                 "%d deleted account(s) warned, %d erased",
                 purged, cfg.papelera_dias, ended, warned, erased,
             )
+        # Section 3.22: the clock of «Descartados por el chequeo» (its photos' days, then the cap).
+        by_days, by_cap = descartados.repasar(cfg, datetime.now(timezone.utc))
+        if by_days or by_cap:
+            log.info("sweep: descartados: %d photo(s) left by their days, %d by the cap", by_days, by_cap)
     except Exception:
         log.exception("sweep failed; retried next hour")
     if own_log is not None:

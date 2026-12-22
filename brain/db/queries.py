@@ -1392,7 +1392,7 @@ ON CONFLICT (day, site, tipo, motivo) DO UPDATE SET n = chequeo_contador.n + 1
 # (review_status) and its restaurant's wait to be erased (read FOR SHARE, so an Eliminar committing meanwhile is
 # waited for and seen).
 LOCK_PLATE_TO_VANISH = """
-SELECT p.id, p.site, p.record_type, p.ts, p.photo_path, p.review_status, s.eliminado_at
+SELECT p.id, p.site, p.camera, p.record_type, p.ts, p.photo_path, p.review_status, s.eliminado_at
 FROM plates AS p JOIN sites AS s ON s.site = p.site
 WHERE p.id = %(id)s
 FOR UPDATE OF p FOR SHARE OF s
@@ -1404,6 +1404,48 @@ DELETE_PLATE = "DELETE FROM plates WHERE id = %(id)s"
 
 # The no-direction call chose the other type: the plate's record_type follows what the model saw.
 RETYPE_PLATE = "UPDATE plates SET record_type = %(record_type)s WHERE id = %(id)s"
+
+# «Descartados por el chequeo» (owner, 6 Nov): while its switch is on, the photo and the model's answer of each plate
+# the check makes vanish. Never a plate. borrar_at: the day a photo deletes itself; NULL while its restaurant's switch
+# is on (brain/db/descartados.py repasar).
+CREATE_CHEQUEO_DESCARTADOS_TABLE = """
+CREATE TABLE chequeo_descartados (
+  id BIGSERIAL PRIMARY KEY,
+  site TEXT NOT NULL,
+  camera TEXT,
+  record_type TEXT NOT NULL,
+  ts TIMESTAMPTZ NOT NULL,
+  motivo TEXT NOT NULL,
+  respuesta JSONB NOT NULL,
+  photo_path TEXT NOT NULL,
+  bytes BIGINT NOT NULL,
+  guardado_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  borrar_at TIMESTAMPTZ
+)
+"""
+
+INSERT_DESCARTADO = """
+INSERT INTO chequeo_descartados (site, camera, record_type, ts, motivo, respuesta, photo_path, bytes)
+VALUES (%(site)s, %(camera)s, %(record_type)s, %(ts)s, %(motivo)s, %(respuesta)s, %(photo_path)s, %(bytes)s)
+"""
+
+# The store's clock: no deletion day while the restaurant's switch is on; the day once it is off; the due ones leave.
+DESCARTADOS_SIGUEN = """
+UPDATE chequeo_descartados SET borrar_at = NULL WHERE borrar_at IS NOT NULL AND site = ANY(%(sites)s::text[])
+"""
+DESCARTADOS_FECHAR = """
+UPDATE chequeo_descartados SET borrar_at = %(borrar_at)s
+WHERE borrar_at IS NULL AND NOT (site = ANY(%(sites)s::text[]))
+"""
+DELETE_DESCARTADOS_VENCIDOS = "DELETE FROM chequeo_descartados WHERE borrar_at <= %(now)s RETURNING photo_path, bytes"
+
+# The cap: counting from the newest, every photo past %(tope)s bytes leaves (the oldest go first).
+DELETE_DESCARTADOS_SOBRE_TOPE = """
+DELETE FROM chequeo_descartados AS d
+USING (SELECT id, SUM(bytes) OVER (ORDER BY id DESC) AS acumulado FROM chequeo_descartados) AS r
+WHERE d.id = r.id AND r.acumulado > %(tope)s
+RETURNING d.photo_path, d.bytes
+"""
 
 
 # --------------------------------------------------------------------- spend (Fase 3, SPEC 1.5; Section 3.21): the gasto

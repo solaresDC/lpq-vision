@@ -77,6 +77,7 @@ Moneda = Literal["MXN", "CAD"]   # the currencies the gasto can also show its mo
 # --- Fase-3 constants (SPEC section 4); the absent-key defaults live HERE, one source ------
 FRAME_POLL_S_DEFAULT = 5          # push cadence when capture.frame_poll_s is absent (the knob's factory default)
 RAW_LOG_AUTO_OFF_HOURS = 24       # default life of the forensic river when switched on from the mostrador
+DESCARTADOS_APAGADO = "apagado"   # sites.<site>.descartados: that restaurant's own switch, off (Section 3.22)
 WORKER_SCALE_MAX = 4              # the butler's `scale worker <1..4>` ceiling
 DEFAULT_TIMEZONE = "America/Mexico_City"
 MACHINE_USER = "cuarto"           # the reserved users row whose hash IS the machine floor
@@ -449,6 +450,17 @@ class SiteConfig(BaseModel):
     # Section 3.17.6 (owner, 20 Oct): the link durations this site's manager may choose; absent-when-none (only the
     # admin chooses), written by the mostrador in DURACIONES_GERENTE_ORDEN.
     gerente_duraciones: list[Duracion] | None = None
+    # Section 3.22 («Descartados por el chequeo»): this restaurant's OWN switch. Absent: it follows the global one.
+    # A moment: its own switch is on until then. "apagado" (DESCARTADOS_APAGADO): it keeps nothing even while the
+    # global is on; that word exists only while the global is on (Config checks it).
+    descartados: Literal["apagado"] | datetime | None = None
+
+    @field_validator("descartados")
+    @classmethod
+    def _descartados_aware(cls, value: Any) -> Any:
+        if isinstance(value, datetime) and value.tzinfo is None:
+            raise ValueError("descartados needs an offset, like 2026-10-01T09:00:00+00:00")
+        return value
 
     @field_validator("gerente_duraciones")
     @classmethod
@@ -513,6 +525,9 @@ class Config(BaseModel):
     active_prompt: str | None = None                    # absent = the merma lane's default file
     active_presentation_prompt: str | None = None       # absent = the presentation lane's default file
     machine: MachineConfig = Field(default_factory=MachineConfig)
+    # Section 3.22 («Descartados por el chequeo»): the GLOBAL switch, absent-when-off: the moment it turns off by
+    # itself. The rules live in brain/db/descartados.py.
+    descartados: datetime | None = None
 
     @field_validator("cache", "cascade", mode="before")
     @classmethod
@@ -529,6 +544,13 @@ class Config(BaseModel):
     def _aware(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.tzinfo is None:
             raise ValueError("raw_logging_off_at needs an offset, like \"2026-10-01T09:00:00+00:00\"")
+        return value
+
+    @field_validator("descartados")
+    @classmethod
+    def _descartados_aware(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("descartados needs an offset, like 2026-10-01T09:00:00+00:00")
         return value
 
     @field_validator("admin_chat_id", mode="before")
@@ -564,6 +586,13 @@ class Config(BaseModel):
     def _fase3_coherence(self) -> "Config":
         if self.raw_logging_off_at is not None and not self.raw_logging:
             raise ValueError("raw_logging_off_at is set while raw_logging is false: dead config (absent-when-off)")
+        if self.descartados is None:
+            for name, site_cfg in self.sites.items():
+                if site_cfg.descartados == DESCARTADOS_APAGADO:
+                    raise ValueError(
+                        f"sites.{name}.descartados: apagado says nothing while the global switch is off: dead config "
+                        "(absent-when-off): delete the key instead"
+                    )
         # The knob cascade's middle layer: every override must be a per-site registry knob with a value
         # the registry accepts. Imported here, never at the top: knobs.py imports this module.
         from brain.validator import knobs
