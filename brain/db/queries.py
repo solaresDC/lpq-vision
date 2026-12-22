@@ -1367,6 +1367,45 @@ DELETE_JOBS_OF_PLATES = "DELETE FROM jobs WHERE plate_id = ANY(%(ids)s)"
 DELETE_PLATES_BY_IDS = "DELETE FROM plates WHERE id = ANY(%(ids)s) AND review_status = 'discarded'"
 
 
+# --- the capture rule (Section 3.22): the vanish
+
+# The counter (owner, 6 Nov: "just count how many vanish"): how many plates the check made vanish, per the
+# restaurant's own day of the plate, its lane (return or outgoing) and the check's word. Never a plate.
+CREATE_CHEQUEO_CONTADOR_TABLE = """
+CREATE TABLE chequeo_contador (
+  day DATE NOT NULL,
+  site TEXT NOT NULL,
+  tipo TEXT NOT NULL,
+  motivo TEXT NOT NULL,
+  n BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, site, tipo, motivo)
+)
+"""
+
+COUNT_VANISHED = """
+INSERT INTO chequeo_contador (day, site, tipo, motivo, n)
+VALUES ((%(ts)s::timestamptz AT TIME ZONE %(tz)s)::date, %(site)s, %(tipo)s, %(motivo)s, 1)
+ON CONFLICT (day, site, tipo, motivo) DO UPDATE SET n = chequeo_contador.n + 1
+"""
+
+# The plate the check would delete, locked, with what decides whether the model may: a person's decision on it
+# (review_status) and its restaurant's wait to be erased (read FOR SHARE, so an Eliminar committing meanwhile is
+# waited for and seen).
+LOCK_PLATE_TO_VANISH = """
+SELECT p.id, p.site, p.record_type, p.ts, p.photo_path, p.review_status, s.eliminado_at
+FROM plates AS p JOIN sites AS s ON s.site = p.site
+WHERE p.id = %(id)s
+FOR UPDATE OF p FOR SHARE OF s
+"""
+
+# The model that really answered, so the kept cost is filed under it (the row holds the plan of record until then).
+SET_PLATE_MODEL = "UPDATE plates SET model = %(model)s WHERE id = %(id)s"
+DELETE_PLATE = "DELETE FROM plates WHERE id = %(id)s"
+
+# The no-direction call chose the other type: the plate's record_type follows what the model saw.
+RETYPE_PLATE = "UPDATE plates SET record_type = %(record_type)s WHERE id = %(id)s"
+
+
 # --------------------------------------------------------------------- spend (Fase 3, SPEC 1.5; Section 3.21): the gasto
 
 # What one site's jobs cost, one row per job: the finished job's usage on the LOCAL day it finished (tz: the site's

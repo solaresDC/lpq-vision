@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.6 (HEAD was e5c1261, Section 3.22.5).
+- Last update: Section 3.22.7 (HEAD was bf43951, Section 3.22.6).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -152,8 +152,19 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   the emplatado lane; merma, emplatado, duda_merma, duda_emplatado or no_es_plato in the no-direction call, whose
   answer comes in the shape of the type the model chose (brain/validator/sin_direccion.py reads it). A v1 answer
   has no such field and nothing new happens; a word nobody defined is read as duda, so it never makes a plate
-  vanish or count. Perillas' two selectors list the v2 files from now on, with v1 still chosen; nothing acts on
-  the field yet.
+  vanish or count. Perillas' two selectors list the v2 files from now on, with v1 still chosen. As built
+  (3.22.7, the worker's outcomes, brain/worker/loop.py): the check's word is kept in the plate's validator
+  ("chequeo") whenever the answer carried one, and it is the dudosa's mark: no new column and no new
+  review_status. Merma lane: no_es_merma and no_es_plato vanish, duda is a «dudosa del modelo», merma is a normal
+  plate. Emplatado lane: no_es_plato vanishes, no_es_emplatado is the lock as before, duda is a «dudosa del
+  modelo». The vanish is ONE transaction: the job is finished with its usage, its cost goes to gasto_guardado as
+  sistema, +1 on the counter, the plate's jobs and its row are deleted; the photo is deleted after the rows. The
+  no-direction call (prompt_sin_direccion_v1, plus at most one re-ask) runs for a plate with
+  capture.direction_dudosa while its restaurant has both functions on at the moment of the analysis and the
+  merma lane's chosen prompt asks for the check; a sure merma is written as merma, a sure emplatado re-types the
+  plate to outgoing and writes its grade, duda_merma and duda_emplatado do the same and stay a «dirección
+  dudosa» by their word, and no_es_plato vanishes. Such a plate's prompt_version is "sin_direccion_v1". With a
+  v1 merma prompt chosen (before go-live, or as the way back) a no-direction plate keeps the Fase 2 road.
 - Go-live: the checks act only on the answer of a v2 prompt. 3.22 ships the v2 files with v1 still the default; the
   bake-off runs before go-live and is a gate, not optional; 3.23 makes v2 the default on the owner's go. v1 stays
   selectable in Perillas as the way back: choosing it restores the analysis as it was before this rule.
@@ -224,7 +235,10 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   keeps the photo and the model's answer of each vanished plate: look only; deleted one by one or all at once WITHOUT
   the double confirm (the one exception to 3.15's rule; each delete leaves its bitácora row); kept 2 weeks after the
   switch turns off, under one 1 GB cap (the oldest go first). They are not plates: «Descargar todo» does not carry
-  them, and a restaurant's erase deletes its ones.
+  them, and a restaurant's erase deletes its ones. As built (3.22.7, the counter's numbers only): the table
+  chequeo_contador (the restaurant's own day of the plate, restaurant, lane, the check's word, how many); the
+  worker adds 1 inside the vanish's own transaction. The counter's screen, the switch and its photos are the next
+  part's, and so is a restaurant's erase deleting its counter rows.
 - What counts (3.23): a normal plate counts at once. A «dirección dudosa» and a «dudosa del modelo» stay out of every
   total, the confianza count included, until a person decides in Review or the machine room counts their kind; the
   dirección-dudosa plates stored before the change leave the totals the day 3.23 goes live (owner, 9 Nov). An
@@ -306,6 +320,12 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   and inside them: a plate with only a little missing is merma; an empty plate that was used is merma with
   everything at 0; a badly plated dish is still emplatado (it is graded, not locked); "duda" is the exception,
   not the easy way out. The field's name "chequeo" and its words.
+  In 3.22.7: a plate a person already decided on (verified, not a plate, in the papelera) never vanishes, nor one
+  of a restaurant in its wait to be erased: its row is written as always, with the check's word; the counter's
+  day is the restaurant's own day of the PLATE, and it keeps the lane and the check's word of each vanish (the
+  screen shows their sum); an answer to the no-direction call that cannot be read twice keeps the Fase 2 row
+  (desconocido, flagged, still a dirección dudosa); the no-direction call follows the MERMA lane's chosen
+  prompt.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

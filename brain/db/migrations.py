@@ -54,6 +54,8 @@ Fase 3 (table steps are gated on to_regclass, column steps on information_schema
     3.21: Gasto adds up to the bill), and 31. idx_jobs_usage_intentos, so the gasto reads only the jobs that have one.
 32. gasto_guardado: the cost that stays as a number when its plate is deleted (per local day, restaurant, model
     and tipo), and the maintenance calls made on the server; never a plate.
+33. chequeo_contador: how many plates the check made vanish (Section 3.22), per the restaurant's own day, its lane
+    and the check's word; never a plate.
 
 Nothing here ever ALTERs or DROPs what exists: every step CREATEs a missing table or index or ADDs a missing column.
 """
@@ -189,6 +191,7 @@ MIGRATIONS: tuple[ColumnMigration | TableMigration | IndexMigration, ...] = (
         name="jobs.usage_intentos index", index="idx_jobs_usage_intentos", statement=q.CREATE_JOBS_USAGE_INTENTOS_INDEX,
     ),
     TableMigration(name="gasto_guardado", table="gasto_guardado", statement=q.CREATE_GASTO_GUARDADO_TABLE),
+    TableMigration(name="chequeo_contador", table="chequeo_contador", statement=q.CREATE_CHEQUEO_CONTADOR_TABLE),
 )
 
 

@@ -115,7 +115,8 @@ DURACIONES_GERENTE_ORDEN: tuple[str, ...] = ("1d", "7d", "30d", "personalizado",
 # --- presentation lane constants (SPEC section 4 / 1.7) --------------------------------
 PRESENTATION_PASS_SCORE = 80
 # The one-way lock: an outgoing plate that looks eaten/used gets this flag, score 0, pass false,
-# and falls to review instead of a grade. The reverse direction does not exist.
+# and falls to review instead of a grade. Since Section 3.22 merma has its own check: a plate the model is sure did
+# not come back from a table vanishes (the worker's vanish), only on an answer that carries the check.
 PRESENTATION_FLAG_NOT_FRESH = "no_parece_recien_emplatado"
 
 

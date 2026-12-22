@@ -99,9 +99,10 @@ laptop Docker 27.1.1 + Compose v2.29.1-desktop.1; server Docker 29.8.0 + Compose
     looks eaten falls to review flagged) and gains cannot tell; a flagged one counts only once a person
     verifies it, with its grade. Dudosas stay out of the totals until a person decides or the machine
     room counts their kind. «Reanalizar» is a person's re-type, both ways, behind its switch, and it
-    skips the check of the type it goes to. The checks act only on a v2 prompt's answer: until Section
-    3.22 builds them and 3.23 makes v2 the default, the code keeps the Fase 2 behavior (the one-way
-    lock; doubt about direction goes to the merma lane WITH direction_dudosa).
+    skips the check of the type it goes to. The checks act only on a v2 prompt's answer (built in
+    Section 3.22.7: the worker's vanish, the dudosa's word and the one call): with a v1 prompt chosen, as
+    it is until 3.23 makes v2 the default, a plate keeps the Fase 2 behavior (the one-way lock; doubt about
+    direction goes to the merma lane WITH direction_dudosa).
 14. The server is the gatekeeper (owner ruling; Section 3.22 builds it: since 3.22.2 upload_burst
     types every camera plate, and since 3.22.3 the phone's page decides nothing and discards nothing
     by itself; the one call for a plate with no direction arrives with the v2 prompts). With both

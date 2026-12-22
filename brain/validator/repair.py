@@ -37,6 +37,7 @@ class ValidatedAnswer:
     confidence: str
     repairs: int = 0
     flags: list[str] = field(default_factory=list)
+    chequeo: str | None = None   # Section 3.22: the check's word, when the answer carried one (a v1 answer has none)
 
     def validator_json(self) -> dict[str, Any]:
         """Absent-when-off: only what happened. {} means 'validated, nothing to report'."""
@@ -45,6 +46,8 @@ class ValidatedAnswer:
             out["repairs"] = self.repairs
         if self.flags:
             out["flags"] = list(self.flags)
+        if self.chequeo is not None:
+            out["chequeo"] = self.chequeo
         return out
 
 
@@ -129,4 +132,18 @@ def validate(
         confidence=answer.confidence,
         repairs=repairs,
         flags=_semantic_flags(answer, reference),
+        chequeo=answer.chequeo,
+    )
+
+
+def from_answer(answer: LLMResponse, reference: MenuReference, repairs: int = 0, chequeo: str | None = None) -> ValidatedAnswer:
+    """A row-ready answer from one that is already parsed (Section 3.22: the no-direction call reads its answer
+    with its own reader). chequeo: the check's word to keep, when it is not the answer's own."""
+    return ValidatedAnswer(
+        dish=answer.dish,
+        leftovers=dict(answer.leftovers),
+        confidence=answer.confidence,
+        repairs=repairs,
+        flags=_semantic_flags(answer, reference),
+        chequeo=chequeo if chequeo is not None else answer.chequeo,
     )

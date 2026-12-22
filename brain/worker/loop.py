@@ -21,6 +21,14 @@ jobs, their row and their photo (reference/ is never touched), and hour changes 
 horario_extensiones (a day's rows together); SKIP LOCKED keeps several workers off the same
 rows. Each replica logs to its own /data/logs/worker-<hostname>.log, prunes stale replica files
 at boot, and touches its own file hourly so an idle replica never ages out.
+
+Section 3.22 (the capture rule; owner, 6 and 10 Nov 2026): a v2 prompt's answer carries the check's word, the
+plate's validator keeps it, and the worker acts on it; a v1 answer carries none and nothing here changes. A photo
+with no plate of food, and in the merma lane a plate the model is sure did not come back from a table, VANISH
+(vanish): the job's cost stays as a number, +1 on the counter, and the job and the plate's row leave in ONE
+transaction; the photo goes after. A cannot-tell is a dudosa by its word alone. A plate that showed no direction,
+with both functions on and a merma prompt that asks for the check, gets ONE call that decides what it is
+(analyze_no_direction): merma is written as merma; emplatado re-types the plate and writes its grade.
 """
 
 from __future__ import annotations
@@ -44,7 +52,9 @@ from brain.adapter import llm, raw_log
 from brain.capture.backends import PHOTO_ROOT, unlink_plate_photo
 from brain.db import gasto
 from brain.db import queries as q
-from brain.validator import repair
+from brain.db.migrations import REVIEW_UNREVIEWED
+from brain.validator import chequeo as chk
+from brain.validator import knobs, lado, repair, sin_direccion
 from brain.validator.models import (
     MACHINE_DEFAULTS,
     USER_ERASE_WARN_DAYS,
@@ -74,6 +84,11 @@ BACKOFF_CEILING = timedelta(seconds=30)
 MAX_ATTEMPTS = MACHINE_DEFAULTS.max_attempts
 JOB_KIND_ANALYZE = "analyze"
 JOB_KIND_PRESENTATION = "presentation"
+# Section 3.22: the check's words that make a plate vanish, per lane, and what a plate analyzed by the no-direction
+# prompt carries as its prompt_version.
+MERMA_VANISHES = (chk.NO_MERMA, chk.NO_PLATO)
+EMPLATADO_VANISHES = (chk.NO_PLATO,)
+NO_DIRECTION_PROMPT_VERSION = "sin_direccion_" + sin_direccion.PROMPT_VERSION
 LAST_ERROR_MAX_CHARS = 2000
 PURGE_SWEEP_MIN = 60                   # the hourly gate of the papelera + extensions sweep
 PURGE_BATCH = 200                      # plates per purge transaction
@@ -139,6 +154,7 @@ class PresentationAnalysis:
     menu_version: int
     calls: int
     usage: dict[str, int]
+    retype: bool = False   # Section 3.22: the no-direction call chose emplatado for a plate stored as merma
 
 
 # Section 3.21 (Gasto adds up to the bill): the calls of the attempt in hand that ANSWERED (a worker process
@@ -184,7 +200,7 @@ def claim() -> dict[str, Any] | None:
         return conn.execute(q.CLAIM_JOB).fetchone()
 
 
-def analyze(plate_id: int, cfg: Config) -> Analysis:
+def analyze(plate_id: int, cfg: Config) -> Analysis | PresentationAnalysis:
     """Build the reference, make ONE call (plus at most one bounded re-ask), validate."""
     with q.connect() as conn:
         plate = conn.execute(q.SELECT_PLATE, {"id": plate_id}).fetchone()
@@ -194,6 +210,9 @@ def analyze(plate_id: int, cfg: Config) -> Analysis:
 
     jpeg = (PHOTO_ROOT / plate["photo_path"]).read_bytes()
     system_prompt = load_prompt(prompt_file_for(cfg, "merma"))   # the SELECTED prompt of the merma lane
+    if wants_one_call(plate, cfg, system_prompt):
+        # Section 3.22: no direction was seen and both functions are on: ONE call decides what the plate is.
+        return analyze_no_direction(plate_id, plate, cfg, reference, jpeg)
     provider = llm.provider_for(cfg.active_model)
     cache_on = cfg.cache == "on"
     messages = llm.build_messages(system_prompt, reference, jpeg, cache_on, provider)
@@ -229,6 +248,148 @@ def analyze(plate_id: int, cfg: Config) -> Analysis:
         calls=len(exchanges),
         usage=usage_of([result for _, _, result in exchanges]),
     )
+
+
+def wants_one_call(plate: dict[str, Any], cfg: Config, merma_prompt: str) -> bool:
+    """Section 3.22 (owner, 10 Nov): the ONE call that decides what a plate is belongs to a plate that showed no
+    direction (capture.direction_dudosa), while its restaurant has BOTH functions on at the moment of the analysis
+    (not of the upload) and the merma lane's chosen prompt asks for the check. With a v1 prompt chosen the plate
+    keeps the Fase 2 road: analyzed as merma, a dirección dudosa."""
+    capture = plate.get("capture") or {}
+    site_cfg = cfg.sites.get(plate["site"])
+    both = site_cfg is not None and site_cfg.funciones.merma and site_cfg.funciones.presentacion
+    return bool(capture.get("direction_dudosa") and both and chk.asked_by(merma_prompt))
+
+
+def _validator_of(repairs: int, flags: list[str], word: str | None) -> dict[str, Any]:
+    """A plate's validator value, absent-when-off: only what happened."""
+    out: dict[str, Any] = {}
+    if repairs:
+        out["repairs"] = repairs
+    if flags:
+        out["flags"] = list(flags)
+    if word is not None:
+        out["chequeo"] = word
+    return out
+
+
+def analyze_no_direction(
+    plate_id: int, plate: dict[str, Any], cfg: Config, reference: MenuReference, jpeg: bytes,
+) -> Analysis | PresentationAnalysis:
+    """The no-direction call (Section 3.22): its own prompt, ONE call plus at most one bounded re-ask, read by
+    brain/validator/sin_direccion.py. The answer comes in the shape of the type the model chose. Merma's: an
+    Analysis, written as merma. Emplatado's: a PresentationAnalysis marked retype (its grade is written and the
+    plate re-typed). No plate of food: a merma-shaped answer whose word says so (it vanishes). Nothing readable
+    twice: the Fase 2 row, flagged unparseable, with no word (it stays a dirección dudosa)."""
+    provider = llm.provider_for(cfg.active_model)
+    messages = llm.build_messages(sin_direccion.prompt(), reference, jpeg, cfg.cache == "on", provider)
+    exchanges: list[tuple[str, list[dict[str, Any]], llm.LLMResult]] = []
+    first = _call(cfg, messages, provider)
+    exchanges.append(("sin_direccion", messages, first))
+    seen = sin_direccion.read(first.text)
+    repairs = int(seen.repaired)
+    if not seen.readable:
+        # The bounded re-ask, as in the two lanes: a deliberate second call inside the same attempt.
+        repair_messages = llm.build_repair_messages(messages, first.text)
+        second = _call(cfg, repair_messages, provider)
+        exchanges.append(("sin_direccion_repair", repair_messages, second))
+        seen = sin_direccion.read(second.text)
+        repairs += 1 + int(seen.repaired)
+
+    if cfg.raw_logging:
+        for kind, sent, result in exchanges:
+            raw_log.record(
+                kind=kind,
+                model=result.model,
+                messages=sent,
+                response_text=result.text,
+                usage=result.usage(),
+                meta={"plate_id": plate_id, "site": plate["site"], "latency_ms": result.latency_ms},
+            )
+
+    usage = usage_of([result for _, _, result in exchanges])
+    if seen.emplatado is not None:
+        grade = seen.emplatado
+        unknown = grade.dish != repair.UNKNOWN_DISH and grade.dish not in reference.dishes
+        return PresentationAnalysis(
+            answer=grade,
+            validator=_validator_of(repairs, [repair.FLAG_DISH_NOT_IN_MENU] if unknown else [], seen.chequeo),
+            model=cfg.active_model,
+            prompt_version=NO_DIRECTION_PROMPT_VERSION,
+            menu_version=reference.menu_version,
+            calls=len(exchanges),
+            usage=usage,
+            retype=True,
+        )
+    if seen.merma is not None:
+        answer = repair.from_answer(seen.merma, reference, repairs, seen.chequeo)
+    elif seen.chequeo == chk.NO_PLATO:
+        answer = repair.ValidatedAnswer(repair.UNKNOWN_DISH, {}, "baja", repairs, [], chk.NO_PLATO)
+    else:
+        answer = repair.ValidatedAnswer(repair.UNKNOWN_DISH, {}, "baja", repairs, [repair.FLAG_UNPARSEABLE])
+    return Analysis(
+        answer=answer,
+        model=cfg.active_model,
+        prompt_version=NO_DIRECTION_PROMPT_VERSION,
+        menu_version=reference.menu_version,
+        calls=len(exchanges),
+        usage=usage,
+    )
+
+
+def vanish(job_id: int, plate_id: int, usage: dict[str, int], model: str, word: str, cfg: Config) -> bool:
+    """The check's sure no (Section 3.22; owner, 6 and 10 Nov): the plate leaves. ONE transaction: the job is
+    finished with its usage (so its cost can be kept), that cost goes to gasto_guardado as a plate deleted by the
+    system, +1 on the counter (the restaurant's own day of the plate, its lane, the check's word), and the plate's
+    jobs and its row are deleted. The photo goes after the rows, through the one delete guard.
+    False, and nothing changes, when the plate is not the model's to delete: a person already decided on it
+    (verified, not a plate, in the papelera), its restaurant is in its wait to be erased, or it is already gone.
+    The caller then writes the row as always."""
+    with q.connect() as conn, conn.transaction():
+        plate = conn.execute(q.LOCK_PLATE_TO_VANISH, {"id": plate_id}).fetchone()
+        if plate is None or plate["review_status"] != REVIEW_UNREVIEWED or plate["eliminado_at"] is not None:
+            return False
+        conn.execute(q.MARK_JOB_DONE_WITH_USAGE, {"job_id": job_id, "usage": Jsonb(usage)})
+        conn.execute(q.SET_PLATE_MODEL, {"id": plate_id, "model": model})
+        gasto.keep_cost(conn, cfg, [plate_id], gasto.TIPO_SISTEMA)
+        conn.execute(q.COUNT_VANISHED, {
+            "ts": plate["ts"], "tz": knobs.timezone_of(cfg, plate["site"]), "site": plate["site"],
+            "tipo": plate["record_type"], "motivo": word,
+        })
+        conn.execute(q.DELETE_JOBS_OF_PLATES, {"ids": [plate_id]})
+        conn.execute(q.DELETE_PLATE, {"id": plate_id})
+    unlink_plate_photo(plate["photo_path"])   # reference/ and any path outside the root are refused
+    log.info(
+        "vanished job=%d plate=%d site=%s lane=%s check=%s model=%s usage=%s",
+        job_id, plate_id, plate["site"], plate["record_type"], word, model, usage,
+    )
+    return True
+
+
+def settled(job_id: int, plate_id: int, result: Analysis | PresentationAnalysis, cfg: Config) -> bool:
+    """Section 3.22: the two endings that are not "write the row as always". True when the job was finished here:
+    the plate vanished (the check's sure no, per lane), or the no-direction call chose emplatado for a plate stored
+    as merma (its grade written, the plate re-typed). False: the caller writes the row as always; the check's word
+    goes with it in the plate's validator, and a cannot-tell is a dudosa by that word alone."""
+    if isinstance(result, PresentationAnalysis):
+        word, vanishes = result.validator.get("chequeo"), EMPLATADO_VANISHES
+    else:
+        word, vanishes = result.answer.chequeo, MERMA_VANISHES
+    if word in vanishes and vanish(job_id, plate_id, result.usage, result.model, word, cfg):
+        _SPENT.clear()
+        return True
+    if isinstance(result, PresentationAnalysis) and result.retype:
+        write_presentation_done(job_id, plate_id, result)
+        _SPENT.clear()
+        grade = result.answer
+        log.info(
+            "done no-direction job=%d plate=%d re-typed to emplatado: dish=%s score=%d pass=%s flags=%s validator=%s "
+            "calls=%d model=%s prompt_version=%s usage=%s",
+            job_id, plate_id, grade.dish, grade.score, grade.passed, grade.flags, result.validator,
+            result.calls, result.model, result.prompt_version, result.usage,
+        )
+        return True
+    return False
 
 
 def write_done(job_id: int, plate_id: int, analysis: Analysis) -> None:
@@ -331,6 +492,8 @@ def analyze_presentation(plate_id: int, cfg: Config) -> PresentationAnalysis:
         validator["repairs"] = repairs
     if flags:
         validator["flags"] = flags
+    if answer.chequeo is not None:   # Section 3.22: the check's word, when the answer carried one
+        validator["chequeo"] = answer.chequeo
 
     if cfg.raw_logging:
         for kind, sent, result in exchanges:
@@ -357,6 +520,8 @@ def analyze_presentation(plate_id: int, cfg: Config) -> PresentationAnalysis:
 def write_presentation_done(job_id: int, plate_id: int, analysis: PresentationAnalysis) -> None:
     """Grade + job completion (with its usage) + true provenance (the lane's own prompt version), ONE transaction."""
     with q.connect() as conn, conn.transaction():
+        if analysis.retype:   # Section 3.22: the no-direction call chose emplatado for a plate stored as merma
+            conn.execute(q.RETYPE_PLATE, {"id": plate_id, "record_type": lado.EMPLATADO})
         conn.execute(
             q.WRITE_PRESENTATION_RESULT,
             {
@@ -415,6 +580,8 @@ def process(job: dict[str, Any], cfg: Config) -> None:
     try:
         if kind == JOB_KIND_ANALYZE:
             analysis = analyze(plate_id, cfg)
+            if settled(job_id, plate_id, analysis, cfg):   # Section 3.22: it vanished, or the one call chose emplatado
+                return
             write_done(job_id, plate_id, analysis)
             _SPENT.clear()                      # written with the job: nothing of this attempt is left to keep
             answer = analysis.answer
@@ -427,6 +594,8 @@ def process(job: dict[str, Any], cfg: Config) -> None:
             )
         elif kind == JOB_KIND_PRESENTATION:
             presentation = analyze_presentation(plate_id, cfg)
+            if settled(job_id, plate_id, presentation, cfg):   # Section 3.22: no plate of food, it vanished
+                return
             write_presentation_done(job_id, plate_id, presentation)
             _SPENT.clear()
             grade = presentation.answer

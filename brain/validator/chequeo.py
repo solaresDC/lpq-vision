@@ -50,3 +50,8 @@ def normalize(value: Any, known: frozenset[str] | tuple[str, ...]) -> str | None
     if not word:
         return None
     return word if word in known else DUDA
+
+
+def asked_by(prompt: str) -> bool:
+    """True when a prompt's text asks the model for the check (it names the field). The v1 prompts do not."""
+    return '"chequeo"' in prompt
