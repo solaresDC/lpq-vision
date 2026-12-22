@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.9 (HEAD was 0556a91, Section 3.22.8).
+- Last update: Section 3.22.10 (HEAD was 01ac053, Section 3.22.9).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -251,8 +251,14 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   descartados.heredar); the store's clock runs right after, so the photos' deletion days follow the switch at
   once. The counter and the photo box follow the view. Deleting one photo or all of the view happens at once,
   with no confirm, and each delete leaves its bitácora row (descartados.borrar, descartados.borrar_todas).
-  Still to build: the room's page for it, the api's timer that turns a switch off at its moment, the bot's two
-  messages, and Eliminar restaurante taking a restaurant's counter rows and kept photos.
+  As built (3.22.10): the room's page for it (maquinas-descartados.js: after the log viewer, with the room's
+  restaurant selector on top of it; it reads the section again every 30 seconds). The api's timer (every 30
+  seconds, beside the forensic river's): a switch whose moment came is turned off through the one writer, the
+  global one first, one write and one bitácora row each (descartados.auto_off, the system's), and the store's
+  clock runs. The bot's two messages (texts 40 and 41, the machine family): every 48 h for each switch that is
+  on, counted from the bot's first sighting of it, and one when a switch turns off by itself. Eliminar
+  restaurante and the end of a restaurant's wait delete its counter rows and its kept photos. The section is
+  whole.
 - What counts (3.23): a normal plate counts at once. A «dirección dudosa» and a «dudosa del modelo» stay out of every
   total, the confianza count included, until a person decides in Review or the machine room counts their kind; the
   dirección-dudosa plates stored before the change leave the totals the day 3.23 goes live (owner, 9 Nov). An
@@ -354,6 +360,10 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   more when asked; deleting all deletes the view's photos up to the newest one the page had read. The section
   is no knob of the registry (its switch is a clock, not a value): Perillas and Constantes do not list it. A
   switch whose moment passed reads apagado even before the timer cleans its line.
+  In 3.22.10: the room's restaurant selector sits on top of this section until 3.23's sections share it; the
+  page's own small texts («Ver más», "Sin platos en los últimos 14 días.", its toasts and the confirm's
+  sentences) and the «cuándo» lines of the bot's two messages are HQ's wording; the bot's 48 h count from its
+  own first sighting of a switch, like the forensic river's (late after a bot restart, never lost).
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

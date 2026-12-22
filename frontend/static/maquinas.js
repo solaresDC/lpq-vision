@@ -11,9 +11,12 @@
 // One view at a time (loading, door, birth, room, error): show() switches it, stops every timer, poll and stream of
 // the view before, and bumps the generation, so an answer that arrives for an older view is dropped.
 // Section 3.17.2 (owner, 16 Oct): the room stays open an hour, not 15 minutes.
+// Section 3.22.10: «Descartados por el chequeo» (maquinas-descartados.js) sits after the log viewer, with the room's
+// restaurant selector on top of it.
 
 import { api, el, mountHeader, poll, requireLogin, session, toast } from "/static/app.js";
 import { busy, card, confirmDialog, fieldHelp, helps, newPassword } from "/static/admin-kit.js";
+import { descartadosSection } from "/static/maquinas-descartados.js";
 
 const POLL_STATUS_MS = 5000;
 const LOG_KEEP = 1000;              // lines the viewer keeps on screen
@@ -278,8 +281,12 @@ function renderRoom(data) {
   parts.reboot = rebootCard(data);
   parts.logs = logsCard();
   parts.password = passwordCard();
+  const my = gen;
+  parts.descartados = descartadosSection({
+    api: roomApi, say: say, alive: () => my === gen, keep: (stop) => keep(my, stop),
+  });
   host.replaceChildren(parts.grant, parts.status, parts.model, parts.workers, parts.consts, parts.sessions,
-    parts.restart, parts.reboot, parts.logs, parts.password);
+    parts.restart, parts.reboot, parts.logs, parts.descartados, parts.password);
 }
 
 // After a change, from a fresh read: the analysts' numbers and the butler's line are repainted in place, and after a

@@ -326,6 +326,10 @@ FOR UPDATE
 """
 DELETE_SITE_ENLACES = "DELETE FROM camara_enlaces WHERE site = %(site)s"
 DELETE_SITE_HORARIOS = "DELETE FROM horario_extensiones WHERE site = %(site)s"
+# Section 3.22: the counter of the plates the check made vanish and the photos «Descartados por el chequeo» kept
+# are the restaurant's too (never plates): they leave with it.
+DELETE_SITE_CONTADOR = "DELETE FROM chequeo_contador WHERE site = %(site)s"
+DELETE_SITE_DESCARTADOS = "DELETE FROM chequeo_descartados WHERE site = %(site)s RETURNING photo_path"
 DELETE_SITE_PHOTOS = "DELETE FROM site_dish_photos WHERE site = %(site)s RETURNING photo_path"
 DELETE_SITE_ACCOUNTS = "DELETE FROM users WHERE site = %(site)s RETURNING usuario, uid"
 DELETE_SITE = "DELETE FROM sites WHERE site = %(site)s AND NOT active RETURNING site"

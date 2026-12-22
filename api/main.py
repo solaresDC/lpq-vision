@@ -46,6 +46,7 @@ from api import auth
 from api import routes as api_routes
 from brain.adapter import raw_log
 from brain.capture.backends import PHOTO_ROOT
+from brain.db import descartados
 from brain.db import init as db_init
 from brain.db import queries as q
 from brain.validator.models import CONFIG_PATH, Config, UploadRequest, load_config, prompt_version_for
@@ -112,6 +113,32 @@ async def raw_logging_auto_off_once(config_path: Path = CONFIG_PATH) -> bool:
     return True
 
 
+async def descartados_auto_off_once(config_path: Path = CONFIG_PATH) -> list[str | None]:
+    """Section 3.22: «Descartados por el chequeo» never outlives its clock. One look: each switch whose moment came
+    (the global one first, then each restaurant's own) is turned off through the one writer, one write and one
+    bitácora row each (usuario NULL: the system acted; the bot announces it); then the store's clock runs, so the
+    photos get their deletion day. Answers the switches it turned off (None = the global one)."""
+    done: list[str | None] = []
+    first = await asyncio.to_thread(load_config, config_path)
+    for scope in descartados.vencidos(first, datetime.now(timezone.utc)):
+        cfg = await asyncio.to_thread(load_config, config_path)   # read again: the write before changes what is due
+        if scope not in descartados.vencidos(cfg, datetime.now(timezone.utc)):
+            continue
+        due = (cfg.descartados if scope is None else cfg.sites[scope].descartados).isoformat()
+        steps = descartados.plan(cfg, scope, "off")
+        await config_writer.write(
+            [config_writer.set_op(p, v) if kind == "set" else config_writer.delete_op(p) for kind, p, v in steps],
+            config_path=config_path,
+        )
+        await asyncio.to_thread(admin.log_action, None, "descartados.auto_off", {"sitio": scope, "due": due})
+        log.info("descartados switched off by its timer (%s, due %s)", scope or "global", due)
+        done.append(scope)
+    if done:
+        cfg = await asyncio.to_thread(load_config, config_path)
+        await asyncio.to_thread(descartados.repasar, cfg, datetime.now(timezone.utc))
+    return done
+
+
 async def _raw_logging_timer() -> None:
     while True:
         try:
@@ -120,6 +147,12 @@ async def _raw_logging_timer() -> None:
             raise
         except Exception:
             log.exception("raw_logging timer check failed; it looks again in %d s", AUTO_OFF_POLL_S)
+        try:
+            await descartados_auto_off_once()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("descartados timer check failed; it looks again in %d s", AUTO_OFF_POLL_S)
         await asyncio.sleep(AUTO_OFF_POLL_S)
 
 

@@ -21,7 +21,8 @@ camera's link (Section 3.13.2). An ambas camera that has no calibration while bo
 its group is told at once and again every alerts.calibration_min, inside the hours (Section 3.22). Nothing judges a
 site in mantenimiento. Machine families: the backlog, the
 failures (a cursor on finished_at: a retried job's second failure is announced too), the silent worker ("cola en
-pausa" while the queue is paused), the ventanilla and the forensic river. A read-only cursor over the bitácora
+pausa" while the queue is paused), the ventanilla, the forensic river and «Descartados por el
+chequeo» (Section 3.22: every 48 h per switch that is on, and its auto-off from the bitácora). A read-only cursor over the bitácora
 (its last BITACORA_LOOKBACK ids read again each round, so a row committed late is still announced once)
 announces the relevo, a phone asking to be a camera (Section 3.13.2: its name, in that site's group), the forensic
 river's auto-off, the workers' reconvergence and an account about to be erased: the action, never the name of the
@@ -54,6 +55,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from brain.adapter import raw_log
+from brain.db import descartados
 from brain.db import queries as q
 from brain.validator import knobs, lado, pagina, textos
 from brain.validator.models import Config, HorarioConfig, load_config
@@ -522,6 +524,7 @@ class BotState:
     ended: set[tuple[str, str]] = field(default_factory=set)    # later closes whose end was handled
     raw_log_first_seen: datetime | None = None
     raw_log_last_reminder: datetime | None = None
+    descartados_seen: dict[str | None, list[datetime]] = field(default_factory=dict)   # per switch on: first seen, last told
 
 
 # --- the rules: pure functions returning the messages ---------------------------------------
@@ -634,6 +637,27 @@ def rule_raw_log(state: BotState, cfg: Config, now: datetime) -> list[Msg]:
         state.raw_log_last_reminder = now
         return [Msg("forense_prendido", {"horas": int((now - state.raw_log_first_seen).total_seconds() // 3600)})]
     return []
+
+
+def rule_descartados(state: BotState, cfg: Config, now: datetime) -> list[Msg]:
+    """Section 3.22 (text 40), like the forensic river's: one clock per switch of «Descartados por el chequeo» that
+    is on (the global one, None, and each restaurant's own), counted from the bot's first sighting of it. A switch
+    that is off loses its clock."""
+    on: list[str | None] = [None] if descartados.estado(cfg, None, now).on else []
+    for site in cfg.sites:
+        estado = descartados.estado(cfg, site, now)
+        if estado.on and estado.source == "propio":
+            on.append(site)
+    for scope in [seen for seen in state.descartados_seen if seen not in on]:
+        del state.descartados_seen[scope]
+    out: list[Msg] = []
+    for scope in on:
+        clock = state.descartados_seen.setdefault(scope, [now, now])
+        if now - clock[1] >= timedelta(hours=RAW_LOG_REMINDER_HOURS):
+            clock[1] = now
+            hours = int((now - clock[0]).total_seconds() // 3600)
+            out.append(Msg("descartados_prendido", {"horas": hours, "donde": scope or "global"}))
+    return out
 
 
 def rule_lens(state: BotState, db: DbState, cfg: Config, now: datetime, judged_sites: Iterable[str]) -> list[Msg]:
@@ -824,6 +848,8 @@ def rule_bitacora(rows: Iterable[Mapping[str, Any]], cfg: Config, now: datetime)
                                              "nombre": detail.get("nombre")}, site=detail.get("site")))
         elif action == "raw_logging.auto_off":
             out.append(Msg("forense_apagado"))
+        elif action == "descartados.auto_off":   # Section 3.22 (text 41): the api's timer turned a switch off
+            out.append(Msg("descartados_apagado", {"donde": detail.get("sitio") or "global"}))
         elif action == "workers.reconverge":
             out.append(Msg("analistas_ajustados", {"deseados": detail.get("deseados"), "corriendo": detail.get("corriendo")}))
         elif action == "user.erase_soon":
@@ -1287,6 +1313,7 @@ class Bot:
                 messages += rule_silent_site(state, judged, now)
                 messages += rule_black(state, judged, now)
         messages += rule_raw_log(state, cfg, now)
+        messages += rule_descartados(state, cfg, now)
         await self.resend(app)        # Section 3.21: last round's failed sends, once more, before this round's
         for msg in messages:
             await self.send(app, msg, cfg, overrides)

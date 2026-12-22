@@ -104,6 +104,17 @@ CATALOG: tuple[Texto, ...] = (
        horas="48"),
     _t("forense_apagado", "machine", "Cuando el registro forense se apaga solo al vencer su plazo.",
        "📝 El registro forense se apagó solo al vencer su plazo."),
+    _t(
+        "descartados_prendido", "machine",
+        "Cada 48 h mientras «Descartados por el chequeo» sigue prendido: un aviso por cada interruptor prendido.",
+        "🔎 «Descartados por el chequeo» lleva {horas} h PRENDIDO ({donde}), ¿a propósito? Guarda fotos (tope 1 GB). "
+        "Apágalo en el cuarto de máquinas cuando termines.", horas="48", donde="global",
+    ),
+    _t(
+        "descartados_apagado", "machine", "Cuando «Descartados por el chequeo» se apaga solo al vencer su plazo.",
+        "🔎 «Descartados por el chequeo» ({donde}) se apagó solo al vencer su plazo. Sus fotos se borran solas en "
+        "2 semanas.", donde="global",
+    ),
     _t("analistas_ajustados", "machine", "Cuando la ventanilla ajusta sola el número de analistas tras un arranque.",
        "⚙️ Ajusté los analistas a {deseados} (había {corriendo}) después del arranque.", deseados="2", corriendo="1"),
     _t("cuenta_por_borrarse", "machine", "Cinco días antes de borrar para siempre una cuenta eliminada.",

@@ -567,22 +567,27 @@ def _delete_rows(conn: psycopg.Connection, site: str, cameras: list[str], accoun
     kept.forget_site(conn, site)       # Section 3.21: its kept cost stays in the Gasto's total, as "<name> (eliminado)"
     enlaces = conn.execute(q.DELETE_SITE_ENLACES, {"site": site}).rowcount
     horarios = conn.execute(q.DELETE_SITE_HORARIOS, {"site": site}).rowcount
+    # Section 3.22: its counter of vanished plates and the photos «Descartados por el chequeo» kept leave with it.
+    conn.execute(q.DELETE_SITE_CONTADOR, {"site": site})
+    descartados = [r["photo_path"] for r in conn.execute(q.DELETE_SITE_DESCARTADOS, {"site": site}).fetchall()]
     photo_rows = conn.execute(q.DELETE_SITE_PHOTOS, {"site": site}).fetchall()
     photos = sorted({r["photo_path"] for r in photo_rows})        # each pair once, for the collector
     accounts = conn.execute(q.DELETE_SITE_ACCOUNTS, {"site": site}).fetchall()
     if conn.execute(q.DELETE_SITE, {"site": site}).fetchone() is None:
         raise HTTPException(status_code=409, detail=f"El restaurante {site} cambió mientras tanto: mira la tarjeta otra vez.")
-    return {"notes": notes, "enlaces": enlaces, "horarios": horarios, "fotos": len(photo_rows), "photos": photos,
+    return {"notes": notes, "enlaces": enlaces, "horarios": horarios, "fotos": len(photo_rows), "photos": photos, "descartados": descartados,
             "accounts": [{"usuario": a["usuario"], "uid": a["uid"]} for a in accounts]}
 
 
-def _after_delete(site: str, photos: list[str]) -> list[str]:
+def _after_delete(site: str, photos: list[str], descartados: list[str] | None = None) -> list[str]:
     """After the commit: the photo pairs no row of either level uses any more (copy-on-diverge: a file another
     restaurant or the universal level still uses is never touched), and the site's photo folders left empty (Section
     3.20.1: its empty day folders first, then its own; a file is never removed here, so a folder with one stays)."""
     from api.admin_menu import _gc_pair            # the menu family's own collector (one rule for every pair)
-    from brain.capture.backends import PHOTO_ROOT
+    from brain.capture.backends import PHOTO_ROOT, unlink_plate_photo
 
+    for path in descartados or []:   # Section 3.22: the photos «Descartados por el chequeo» kept of this restaurant
+        unlink_plate_photo(path)
     removed: list[str] = []
     try:
         with q.connect() as conn:
@@ -652,7 +657,7 @@ async def delete_site(site: str, body: ConfirmNameRequest, session: Session = De
         for account in done["accounts"]:
             drop_sessions_of(account["usuario"])
         _forget_cameras(site, cameras)                      # Section 3.19.2: its cameras' RAM goes too
-        removed = await asyncio.to_thread(_after_delete, site, done["photos"])
+        removed = await asyncio.to_thread(_after_delete, site, done["photos"], done["descartados"])
         log.info("site deleted %s accounts=%d links=%d phones=%d photo_rows=%d files=%d user=%s", site,
                  len(done["accounts"]), done["enlaces"], len(done["notes"]), done["fotos"], len(removed), session.user)
         return {"site": site, "cuentas": done["accounts"], "camaras": cameras, "enlaces": done["enlaces"],
@@ -1165,7 +1170,7 @@ async def _erase_site(site: str) -> dict[str, Any]:
     _note_all(done["notes"])
     for account in done["accounts"]:
         drop_sessions_of(account["usuario"])
-    removed = await asyncio.to_thread(_after_delete, site, done["photos"])
+    removed = await asyncio.to_thread(_after_delete, site, done["photos"], done["descartados"])
     folder = await asyncio.to_thread(_remove_site_folder, site)
     _forget_cameras(site, cameras)
     log.info("site erased %s plates=%d plate_files=%d accounts=%d menu_files=%d folder=%s", site, plates, files,
