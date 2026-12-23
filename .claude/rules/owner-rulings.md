@@ -8,7 +8,7 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   CLAUDE.md's hard rules and a ruling here ever disagree, STOP and flag.
 - Only HQ's section blocks add or change a line here, each section in its own commit. Never add a
   ruling on your own: if a log, a file or the owner's words seem to carry one that is missing, report it.
-- Last update: Section 3.22.10 (HEAD was 01ac053, Section 3.22.9).
+- Last update: Section 3.22.11 (HEAD was f9c0cbb, Section 3.22.10).
 
 ## How the build runs (standing rules)
 - A section arrives in parts, one part per message (Claude Code's input limit is about 50,000
@@ -168,6 +168,21 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
 - Go-live: the checks act only on the answer of a v2 prompt. 3.22 ships the v2 files with v1 still the default; the
   bake-off runs before go-live and is a gate, not optional; 3.23 makes v2 the default on the owner's go. v1 stays
   selectable in Perillas as the way back: choosing it restores the analysis as it was before this rule.
+  As built (3.22.11), the gate's exam: scripts/bakeoff_chequeo.py (plan, run, report; inside the fastapi
+  container), read-only on plates. Three arms, each through the worker's own analysis code: every stored regreso
+  through prompt_sonnet_v2 (read as a merma-only restaurant would read it, so a plate stored with no direction
+  gets the merma prompt too), every stored salida through prompt_presentation_v2, and 40 of the stored plates
+  that showed no direction, spread across time, through the one call. The papelera's plates and the ones not
+  analyzed yet stay out. Its report follows the cuartel's ruling of 15 Dec: the hard key (plates a person
+  verified: none may vanish; the line that blocks) and the soft key (unreviewed plates where v1 saw a dish: each
+  one that would vanish with its photo), never summed; the reverse key (photos a person marked as not a plate:
+  one that would stay informs, it does not block); apart and with no verdict, the unreviewed plates v1 called
+  desconocido; merma v2 against the verified regresos; emplatado v2 against v1's grades, with its duda count;
+  the no-direction sample, each pick with its photo. run can be stopped and started again (one line per answer
+  in the logs volume, /data/logs/bakeoff_chequeo/, in a file named by the model, the three prompts' bytes and
+  the restaurant, so a changed prompt starts a new exam); every call that answered is kept in Gasto as
+  Mantenimiento. report writes ONE page there (informe.html, the photos inside it) to be copied out and opened.
+  The script decides nothing: HQ reports, the owner says go.
 - ONE function on (3.22): no camera roles, no calibration and no direction step, even on a calibrated camera; every
   plate is the function's and gets its check (owner, 6 Nov). The stored role key stays in config.yaml, ignored; a
   deploy rewrites no role. As built (3.22.3): the phone's page shows the function in place of a role (the brief's
@@ -364,6 +379,12 @@ the owner pastes the blocks here; Claude Code executes and commits; the owner pu
   page's own small texts («Ver más», "Sin platos en los últimos 14 días.", its toasts and the confirm's
   sentences) and the «cuándo» lines of the bot's two messages are HQ's wording; the bot's 48 h count from its
   own first sighting of a switch, like the forensic river's (late after a bot restart, never lost).
+  In 3.22.11 (the gate's exam): its report and its page are in Spanish, in HQ's wording (the cuartel's label
+  reads «v1 vio un platillo, nadie verificó»); a lane's plates are asked with the keys first; a call that fails
+  is asked again by the next run, and five failures in a row stop the run; a plate whose photo file is gone is
+  written down as sin_foto and not asked again; of the verified plates the page shows every one that did not
+  hear merma or emplatado, in red the ones that would vanish. The older exam (scripts/bakeoff.py, Fase 2's
+  model exam) is untouched and still keeps no cost in Gasto.
 - The repo lpq-vision is public for now and goes private when the project is finished (owner, 14 and 15 Dec); nothing
   secret is ever in it (CLAUDE.md rule 2).
 - Before the build (the survey of 15 Dec, read-only, both machines): no verified plate carries

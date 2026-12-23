@@ -1677,3 +1677,15 @@ WHERE review_status = 'verified'
 ORDER BY ts DESC, id DESC
 LIMIT %(limit)s
 """
+
+# The capture rule's gate (Section 3.22, scripts/bakeoff_chequeo.py): every stored plate, the oldest first, with what
+# the gate's report needs: who decided it, what v1 saw and stored, and whether it showed no direction. READ-ONLY.
+# site NULL = every restaurant's.
+BAKEOFF_CHEQUEO_PLATES = """
+SELECT id, site, camera, record_type, ts, photo_path, review_status, dish_predicted, dish_verified,
+  COALESCE(leftovers_verified, leftovers) AS leftovers, presentation,
+  COALESCE(capture ->> 'direction_dudosa' = 'true', FALSE) AS sin_direccion
+FROM plates
+WHERE %(site)s::text IS NULL OR site = %(site)s
+ORDER BY ts, id
+"""
